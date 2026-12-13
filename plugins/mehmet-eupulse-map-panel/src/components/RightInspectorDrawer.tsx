@@ -1,6 +1,7 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { summarizeTextRank, summarizeTfIdf } from '../ai/clientAiEngine';
 import { BY_ISO3, INSTITUTION_COLORS, INSTITUTION_LABELS } from '../data/countryLookup';
+import { DW_COLORS, DW_FONT } from '../theme/dwTokens';
 import {
   DrawerSelection,
   EuInstitution,
@@ -43,16 +44,22 @@ export const RightInspectorDrawer: React.FC<Props> = ({
   onClose,
 }) => {
   const [partyFilter, setPartyFilter] = useState<string>('ALL');
+  const [countryTab, setCountryTab] = useState<'direct' | 'regional'>('direct');
 
-  const corpusTexts = useMemo(() => news.map((n) => `${n.title}. ${n.description}`), [news]);
+  useEffect(() => {
+    setCountryTab('direct');
+  }, [selection]);
+
+  const corpusTexts = useMemo(() => news.map((n) => `${n.title}. ${n.fullText || n.description}`), [news]);
 
   if (!selection) return null;
 
   const renderNewsCard = (item: EuNewsItem) => {
+    const sourceText = item.fullText && item.fullText.length > 100 ? item.fullText : item.description || item.title;
     const summaryObj =
       summarizerMode === 'textrank'
-        ? summarizeTextRank(item.description || item.title, 2, item.title)
-        : summarizeTfIdf(item.description || item.title, corpusTexts, 2, item.title);
+        ? summarizeTextRank(sourceText, 2, item.title)
+        : summarizeTfIdf(sourceText, corpusTexts, 2, item.title);
     const instColor = INSTITUTION_COLORS[item.institution] || '#003399';
     const linkedProc = item.procedureRef
       ? procedures.find((p) => p.reference.toUpperCase() === item.procedureRef?.toUpperCase())
@@ -63,20 +70,21 @@ export const RightInspectorDrawer: React.FC<Props> = ({
         key={item.id}
         style={{
           background: '#FFFFFF',
-          border: '1px solid #E2E8F0',
+          borderBottom: `1px solid ${DW_COLORS.border}`,
           borderLeft: `3px solid ${instColor}`,
-          borderRadius: 7,
-          padding: '11px 12px',
+          padding: '10px 12px',
           display: 'flex',
           flexDirection: 'column',
-          gap: 7,
+          gap: 6,
+          fontFamily: DW_FONT,
         }}
       >
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
-          <span style={{ fontSize: 10.5, fontWeight: 700, color: instColor }}>
+          <span style={{ fontSize: 10, fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.04em', color: instColor }}>
             {item.institutionName || INSTITUTION_LABELS[item.institution]}
+            {item.geoScope === 'eu-wide' ? ' · EU-WIDE' : item.geoScope === 'region' ? ` · ${item.region.toUpperCase()}` : ''}
           </span>
-          <span style={{ fontSize: 10, fontFamily: 'monospace', color: '#64748B' }}>
+          <span style={{ fontSize: 10.5, color: DW_COLORS.inkSoft, fontWeight: 600 }}>
             {new Date(item.publishedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}
           </span>
         </div>
@@ -86,30 +94,29 @@ export const RightInspectorDrawer: React.FC<Props> = ({
           target="_blank"
           rel="noopener noreferrer"
           style={{
-            fontSize: 13,
+            fontSize: 13.5,
             fontWeight: 700,
-            color: '#0F172A',
+            color: DW_COLORS.ink,
             textDecoration: 'none',
-            lineHeight: 1.4,
+            lineHeight: 1.35,
+            letterSpacing: '-0.01em',
           }}
         >
           {item.title} ↗
         </a>
 
-        {/* Clean Citizen AI Brief (No noisy technical clutter) */}
         <div
           style={{
-            background: '#F7F9FC',
-            border: '1px solid #E2E8F0',
-            borderRadius: 5,
+            background: '#F8FAFC',
             padding: '7px 9px',
+            borderLeft: `2px solid ${DW_COLORS.borderStrong}`,
             fontSize: 11.5,
             color: '#334155',
             lineHeight: 1.5,
           }}
         >
-          <span style={{ fontSize: 9.5, fontWeight: 800, color: '#003399', letterSpacing: '0.04em', display: 'block', marginBottom: 2 }}>
-            AI BRIEF
+          <span style={{ fontSize: 9.5, fontWeight: 800, color: DW_COLORS.euBlue, letterSpacing: '0.05em', display: 'block', marginBottom: 2 }}>
+            {item.fullText ? 'AI BRIEF (FULL TEXT)' : 'AI BRIEF'}
           </span>
           {summaryObj.summary}
         </div>
@@ -160,12 +167,13 @@ export const RightInspectorDrawer: React.FC<Props> = ({
       <div
         style={{
           padding: '12px 15px',
-          borderBottom: '1px solid #E2E8F0',
+          borderBottom: `1px solid ${DW_COLORS.border}`,
           display: 'flex',
           justifyContent: 'space-between',
           alignItems: 'center',
           gap: 10,
-          background: '#F7F9FC',
+          background: '#F8FAFC',
+          fontFamily: DW_FONT,
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
@@ -173,13 +181,25 @@ export const RightInspectorDrawer: React.FC<Props> = ({
           <div>
             {selection.kind === 'country' && (
               <>
-                <div style={{ fontSize: 17, fontWeight: 700, color: '#0F172A', fontFamily: 'Georgia, serif' }}>
+                <div style={{ fontSize: 18, fontWeight: 800, color: DW_COLORS.ink, letterSpacing: '-0.02em' }}>
                   {selection.name}
                 </div>
-                <div style={{ fontSize: 11, color: '#64748B' }}>
+                <div style={{ fontSize: 11, color: DW_COLORS.inkSoft, fontWeight: 600 }}>
                   {BY_ISO3.get(selection.iso3)?.isEuMember
                     ? 'EU-27 Member State'
                     : BY_ISO3.get(selection.iso3)?.region || 'Global Partner'}
+                </div>
+              </>
+            )}
+            {selection.kind === 'scope' && (
+              <>
+                <div style={{ fontSize: 18, fontWeight: 800, color: DW_COLORS.ink, letterSpacing: '-0.02em' }}>
+                  {selection.label}
+                </div>
+                <div style={{ fontSize: 11, color: DW_COLORS.inkSoft, fontWeight: 600 }}>
+                  {selection.scopeType === 'eu-wide'
+                    ? 'Union-wide policies, monetary & institutional decisions (All 27)'
+                    : 'Regional & cross-border EU diplomatic and aid bulletins'}
                 </div>
               </>
             )}
@@ -187,10 +207,10 @@ export const RightInspectorDrawer: React.FC<Props> = ({
               const inst = institutions.find((i) => i.id === selection.id);
               return (
                 <>
-                  <div style={{ fontSize: 16, fontWeight: 700, color: '#0F172A', fontFamily: 'Georgia, serif' }}>
+                  <div style={{ fontSize: 16.5, fontWeight: 800, color: DW_COLORS.ink, letterSpacing: '-0.02em' }}>
                     {inst?.name || selection.id}
                   </div>
-                  <div style={{ fontSize: 11, color: '#64748B' }}>
+                  <div style={{ fontSize: 11, color: DW_COLORS.inkSoft, fontWeight: 600 }}>
                     {inst?.city} · {inst?.treatyBasis}
                   </div>
                 </>
@@ -198,10 +218,10 @@ export const RightInspectorDrawer: React.FC<Props> = ({
             })()}
             {selection.kind === 'legislation' && (
               <>
-                <div style={{ fontSize: 16, fontWeight: 700, color: '#0F172A', fontFamily: 'Georgia, serif' }}>
+                <div style={{ fontSize: 16.5, fontWeight: 800, color: DW_COLORS.ink, letterSpacing: '-0.02em' }}>
                   EU Laws &amp; Votes
                 </div>
-                <div style={{ fontSize: 11, color: '#64748B' }}>Ordinary Legislative Procedure</div>
+                <div style={{ fontSize: 11, color: DW_COLORS.inkSoft }}>EU Legislative Observatory</div>
               </>
             )}
           </div>
@@ -227,43 +247,115 @@ export const RightInspectorDrawer: React.FC<Props> = ({
 
       {/* Body */}
       <div style={{ flex: 1, overflowY: 'auto', padding: 14, display: 'flex', flexDirection: 'column', gap: 14, background: '#F7F9FC' }}>
+        {selection.kind === 'scope' && (() => {
+          const target = selection.label.toLowerCase();
+          const scopeNews = news.filter((n) => {
+            if (selection.scopeType === 'eu-wide') {
+              return n.geoScope === 'eu-wide' || n.region === 'EU-Wide' || (n.regions || []).includes('EU-Wide');
+            }
+            const regs = [n.region, ...(n.regions || [])].map((r) => r.toLowerCase());
+            if (target.includes('middle east')) {
+              return regs.some((r) => r.includes('middle east') || r === 'mena');
+            }
+            return regs.some((r) => r.includes(target));
+          });
+
+          return (
+            <>
+              <div style={{ fontSize: 12, fontWeight: 700, color: DW_COLORS.ink, fontFamily: DW_FONT }}>
+                {scopeNews.length} Official EU Bulletins in {selection.label}
+              </div>
+              {scopeNews.length > 0 ? (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                  {scopeNews.slice(0, 35).map(renderNewsCard)}
+                </div>
+              ) : (
+                <div style={{ fontSize: 12, color: DW_COLORS.inkSoft, fontFamily: DW_FONT }}>
+                  No bulletins found in this scope for the current Grafana time range.
+                </div>
+              )}
+            </>
+          );
+        })()}
+
         {selection.kind === 'country' && (() => {
-          const countryNews = news.filter((n) => n.countries.includes(selection.iso3));
-          const activeInsts = Array.from(new Set(countryNews.map((n) => n.institution)));
+          const meta = BY_ISO3.get(selection.iso3);
+          const directNews = news.filter((n) => n.countries.includes(selection.iso3));
+          const regionalEuWideNews = news.filter((n) => {
+            if (n.countries.includes(selection.iso3)) return false;
+            if (meta?.isEuMember && (n.geoScope === 'eu-wide' || n.region === 'EU-Wide')) return true;
+            const countryReg = (meta?.region || '').toLowerCase();
+            const itemRegs = [n.region, ...(n.regions || [])].map((r) => r.toLowerCase());
+            if (selection.iso3 === 'TUR' && itemRegs.some((r) => r.includes('black sea') || r.includes('middle east') || r.includes('neighborhood'))) {
+              return true;
+            }
+            return countryReg !== '' && itemRegs.some((r) => r === countryReg || (countryReg === 'mena' && r.includes('middle east')));
+          });
+          const activeList = countryTab === 'direct' ? directNews : regionalEuWideNews;
+          const activeInsts = Array.from(new Set(directNews.map((n) => n.institution)));
           const relatedProcs = procedures.filter((p) => p.affectedCountries.includes(selection.iso3));
 
           return (
             <>
-              <div style={{ background: '#FFFFFF', border: '1px solid #E2E8F0', borderRadius: 8, padding: '10px 12px' }}>
-                <div style={{ fontSize: 12, fontWeight: 700, color: '#0F172A' }}>
-                  {countryNews.length > 0
-                    ? `${countryNews.length} Official EU Reports (${activeInsts.length} EU Institution${activeInsts.length > 1 ? 's' : ''})`
-                    : 'No Reports in Active Time Range'}
-                </div>
-                {activeInsts.length > 0 && (
-                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5, marginTop: 6 }}>
-                    {activeInsts.map((inst) => (
-                      <span
-                        key={inst}
-                        style={{
-                          fontSize: 10.5,
-                          fontWeight: 700,
-                          padding: '2px 8px',
-                          borderRadius: 4,
-                          background: '#EFF4FB',
-                          color: '#003399',
-                        }}
-                      >
-                        {INSTITUTION_LABELS[inst]}
-                      </span>
-                    ))}
-                  </div>
-                )}
+              {/* Clean 2-Tab Separation: Direct Country vs Regional & EU-Wide */}
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, fontFamily: DW_FONT }}>
+                <button
+                  type="button"
+                  onClick={() => setCountryTab('direct')}
+                  style={{
+                    padding: '8px 10px',
+                    borderRadius: 4,
+                    cursor: 'pointer',
+                    fontSize: 11.5,
+                    fontWeight: 700,
+                    background: countryTab === 'direct' ? DW_COLORS.euBlue : '#FFFFFF',
+                    border: countryTab === 'direct' ? `1px solid ${DW_COLORS.euBlue}` : `1px solid ${DW_COLORS.borderStrong}`,
+                    color: countryTab === 'direct' ? '#FFFFFF' : DW_COLORS.ink,
+                  }}
+                >
+                  Direct {selection.name} ({directNews.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setCountryTab('regional')}
+                  style={{
+                    padding: '8px 10px',
+                    borderRadius: 4,
+                    cursor: 'pointer',
+                    fontSize: 11.5,
+                    fontWeight: 700,
+                    background: countryTab === 'regional' ? DW_COLORS.euBlue : '#FFFFFF',
+                    border: countryTab === 'regional' ? `1px solid ${DW_COLORS.euBlue}` : `1px solid ${DW_COLORS.borderStrong}`,
+                    color: countryTab === 'regional' ? '#FFFFFF' : DW_COLORS.ink,
+                  }}
+                >
+                  Regional / EU-Wide ({regionalEuWideNews.length})
+                </button>
               </div>
 
+              {activeInsts.length > 0 && countryTab === 'direct' && (
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5, fontFamily: DW_FONT }}>
+                  {activeInsts.map((inst) => (
+                    <span
+                      key={inst}
+                      style={{
+                        fontSize: 10,
+                        fontWeight: 700,
+                        padding: '2px 7px',
+                        borderRadius: 3,
+                        background: '#EFF4FB',
+                        color: DW_COLORS.euBlue,
+                      }}
+                    >
+                      {INSTITUTION_LABELS[inst]}
+                    </span>
+                  ))}
+                </div>
+              )}
+
               {/* Subtle AI method switch */}
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <span style={{ fontSize: 11, fontWeight: 600, color: '#64748B' }}>AI Summarizer Mode</span>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontFamily: DW_FONT }}>
+                <span style={{ fontSize: 10.5, fontWeight: 700, color: DW_COLORS.inkSoft, textTransform: 'uppercase' }}>AI Summarizer</span>
                 <div style={{ display: 'flex', gap: 4 }}>
                   {(['textrank', 'tfidf'] as const).map((m) => (
                     <button
@@ -273,11 +365,11 @@ export const RightInspectorDrawer: React.FC<Props> = ({
                       style={{
                         fontSize: 10.5,
                         fontWeight: 700,
-                        padding: '3px 8px',
-                        borderRadius: 4,
+                        padding: '2px 8px',
+                        borderRadius: 3,
                         cursor: 'pointer',
-                        border: '1px solid #CBD5E1',
-                        background: summarizerMode === m ? '#003399' : '#FFFFFF',
+                        border: `1px solid ${DW_COLORS.borderStrong}`,
+                        background: summarizerMode === m ? DW_COLORS.euBlue : '#FFFFFF',
                         color: summarizerMode === m ? '#FFFFFF' : '#334155',
                       }}
                     >
@@ -287,9 +379,9 @@ export const RightInspectorDrawer: React.FC<Props> = ({
                 </div>
               </div>
 
-              {relatedProcs.length > 0 && (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
-                  <div style={{ fontSize: 11, fontWeight: 700, color: '#475569', textTransform: 'uppercase' }}>
+              {relatedProcs.length > 0 && countryTab === 'direct' && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 5, fontFamily: DW_FONT }}>
+                  <div style={{ fontSize: 10.5, fontWeight: 800, color: DW_COLORS.inkSoft, textTransform: 'uppercase' }}>
                     Related EU Laws ({relatedProcs.length})
                   </div>
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5 }}>
@@ -300,11 +392,11 @@ export const RightInspectorDrawer: React.FC<Props> = ({
                         onClick={() => onSelectProcedure(p.id)}
                         style={{
                           fontSize: 11,
-                          padding: '4px 9px',
-                          borderRadius: 5,
+                          padding: '4px 8px',
+                          borderRadius: 3,
                           background: '#FFFFFF',
-                          border: '1px solid #CBD5E1',
-                          color: '#003399',
+                          border: `1px solid ${DW_COLORS.borderStrong}`,
+                          color: DW_COLORS.euBlue,
                           fontWeight: 600,
                           cursor: 'pointer',
                         }}
@@ -316,13 +408,15 @@ export const RightInspectorDrawer: React.FC<Props> = ({
                 </div>
               )}
 
-              {countryNews.length > 0 ? (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                  {countryNews.slice(0, 25).map(renderNewsCard)}
+              {activeList.length > 0 ? (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                  {activeList.slice(0, 30).map(renderNewsCard)}
                 </div>
               ) : (
-                <div style={{ fontSize: 12, color: '#64748B', lineHeight: 1.55 }}>
-                  No EU bulletins explicitly tag <strong>{selection.name}</strong> inside the current Grafana time range. Try widening Grafana&apos;s time range to <strong>Last 5 years</strong>.
+                <div style={{ fontSize: 12, color: DW_COLORS.inkSoft, lineHeight: 1.55, fontFamily: DW_FONT }}>
+                  {countryTab === 'direct'
+                    ? `No direct EU bulletins explicitly name ${selection.name} inside the active Grafana time range. Check the "Regional / EU-Wide" tab or widen the time range.`
+                    : `No separate regional or EU-wide bulletins matched for ${selection.name} in this window.`}
                 </div>
               )}
             </>

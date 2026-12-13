@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { synthesizeMepAiInsight } from '../ai/mepAiInsight';
+import { cleanWordTruncate, synthesizeMepAiInsight } from '../ai/mepAiInsight';
+import { DW_COLORS, DW_FONT } from '../theme/dwTokens';
 import { LegislativeProcedure, MepDetailedProfile, MepMember, PoliticalGroupInfo } from '../types';
 import { EuFlagImg, GROUP_LOGO_URL, LOGO_BASE, PortraitAvatar } from './EuBranding';
 
@@ -285,7 +286,7 @@ export const ParliamentHemicycle: React.FC<Props> = ({
           })}
 
           {/* Center Podium */}
-          <text x={300} y={222} textAnchor="middle" fill="#0F172A" fontSize={23} fontWeight={800} fontFamily="Georgia, serif">
+          <text x={300} y={222} textAnchor="middle" fill="#0F172A" fontSize={24} fontWeight={800} fontFamily={DW_FONT}>
             {selectedGroup === 'ALL' ? `${meps.length}` : `${filteredMeps.length}`}
           </text>
           <text x={300} y={239} textAnchor="middle" fill="#64748B" fontSize={12} fontWeight={600}>
@@ -317,7 +318,7 @@ export const ParliamentHemicycle: React.FC<Props> = ({
               gap: 10,
             }}
           >
-            <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
+            <div style={{ display: 'flex', gap: 12, alignItems: 'center', fontFamily: DW_FONT }}>
               <PortraitAvatar
                 name={selectedMep.fullName}
                 directUrl={mepDetail?.photoUrl || selectedMep.photoUrl}
@@ -327,22 +328,40 @@ export const ParliamentHemicycle: React.FC<Props> = ({
               />
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-                  <div style={{ fontSize: 15, fontWeight: 700, color: '#0F172A' }}>{selectedMep.fullName}</div>
-                  <span
-                    style={{
-                      fontSize: 10.5,
-                      fontWeight: 700,
-                      padding: '2px 8px',
-                      borderRadius: 4,
-                      background: pal.fill,
-                      color: selectedMep.politicalGroup === 'Renew' ? '#0F172A' : '#FFFFFF',
-                      flexShrink: 0,
-                    }}
-                  >
-                    {selectedMep.politicalGroup}
-                  </span>
+                  <div style={{ fontSize: 16, fontWeight: 800, color: DW_COLORS.ink, letterSpacing: '-0.02em' }}>
+                    {selectedMep.fullName}
+                  </div>
+                  <div style={{ display: 'flex', gap: 5, alignItems: 'center', flexShrink: 0 }}>
+                    {aiInsight.partyLoyaltyPct !== undefined && (
+                      <span
+                        style={{
+                          fontSize: 10,
+                          fontWeight: 700,
+                          padding: '2px 7px',
+                          borderRadius: 3,
+                          background: '#F1F5F9',
+                          border: `1px solid ${DW_COLORS.borderStrong}`,
+                          color: '#334155',
+                        }}
+                      >
+                        {aiInsight.partyLoyaltyPct}% {selectedMep.politicalGroup} aligned
+                      </span>
+                    )}
+                    <span
+                      style={{
+                        fontSize: 10.5,
+                        fontWeight: 800,
+                        padding: '2px 8px',
+                        borderRadius: 3,
+                        background: pal.fill,
+                        color: selectedMep.politicalGroup === 'Renew' ? '#0F172A' : '#FFFFFF',
+                      }}
+                    >
+                      {selectedMep.politicalGroup}
+                    </span>
+                  </div>
                 </div>
-                <div style={{ fontSize: 12, color: '#475569', marginTop: 3 }}>
+                <div style={{ fontSize: 12, color: DW_COLORS.inkMuted, marginTop: 3 }}>
                   <button
                     type="button"
                     onClick={() =>
@@ -354,75 +373,168 @@ export const ParliamentHemicycle: React.FC<Props> = ({
                     style={{
                       background: 'none',
                       border: 'none',
-                      color: '#003399',
+                      color: DW_COLORS.euBlue,
                       cursor: 'pointer',
                       padding: 0,
-                      fontWeight: 600,
+                      fontWeight: 700,
                       textDecoration: 'underline',
                       fontSize: 12,
                     }}
                   >
                     {mepDetail?.countryName || selectedMep.countryName}
                   </button>
-                  {mepDetail?.placeOfBirth ? ` · Born in ${mepDetail.placeOfBirth}` : ''}
+                  {aiInsight.nationalParty ? ` · ${aiInsight.nationalParty}` : ''}
                   {mepDetail?.activeSinceYear ? ` · MEP since ${mepDetail.activeSinceYear}` : ''}
                 </div>
               </div>
             </div>
 
-            {/* Client-Side AI Profile Insight */}
+            {/* Real Committee Appointments */}
+            {aiInsight.committees.length > 0 && (
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5, fontFamily: DW_FONT }}>
+                {aiInsight.committees.map((c) => (
+                  <span
+                    key={`${c.code}-${c.role}`}
+                    title={`${c.name} (${c.role})`}
+                    style={{
+                      fontSize: 10.5,
+                      fontWeight: 700,
+                      padding: '3px 8px',
+                      borderRadius: 3,
+                      background: '#EFF4FB',
+                      border: '1px solid #BFDBFE',
+                      color: DW_COLORS.euBlue,
+                    }}
+                  >
+                    {c.code} · {c.name} ({c.role})
+                  </span>
+                ))}
+              </div>
+            )}
+
+            {/* Truly Individual Client-Side AI Citizen Insight */}
             <div
               style={{
-                background: '#F7F9FC',
-                border: '1px solid #E2E8F0',
-                borderRadius: 6,
-                padding: '9px 11px',
+                background: '#F8FAFC',
+                borderLeft: `3px solid ${DW_COLORS.euBlue}`,
+                padding: '10px 12px',
+                fontFamily: DW_FONT,
               }}
             >
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
-                <span style={{ fontSize: 10, fontWeight: 800, color: '#003399', letterSpacing: '0.05em', textTransform: 'uppercase' }}>
-                  AI Citizen Insight
+                <span style={{ fontSize: 10, fontWeight: 800, color: DW_COLORS.euBlue, letterSpacing: '0.06em', textTransform: 'uppercase' }}>
+                  Individual AI Citizen Insight
                 </span>
-                <span style={{ fontSize: 10, color: '#64748B' }}>
-                  {loadingDetail ? 'Syncing EP record…' : mepDetail?.fetchedLive ? 'EP Open Data + Votes' : 'Parliament Profile'}
+                <span style={{ fontSize: 10, color: DW_COLORS.inkSoft }}>
+                  {loadingDetail
+                    ? 'Loading personal EP + vote record…'
+                    : mepDetail?.fetchedLive
+                    ? 'Personal EP Committees + Individual Votes'
+                    : 'Parliament Profile'}
                 </span>
               </div>
-              <div style={{ fontSize: 12, color: '#1E293B', lineHeight: 1.55 }}>{aiInsight.summary}</div>
+              <div style={{ fontSize: 12.5, color: '#1E293B', lineHeight: 1.56 }}>{aiInsight.summary}</div>
 
-              {(aiInsight.supportedLaws.length > 0 || aiInsight.opposedLaws.length > 0) && (
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5, marginTop: 7 }}>
-                  {aiInsight.supportedLaws.slice(0, 2).map((law) => (
-                    <span
-                      key={law}
-                      style={{
-                        fontSize: 10,
-                        padding: '2px 7px',
-                        borderRadius: 4,
-                        background: '#ECFDF5',
-                        border: '1px solid #A7F3D0',
-                        color: '#065F46',
-                        fontWeight: 600,
-                      }}
-                    >
-                      ✓ Supported: {law.slice(0, 28)}
-                    </span>
-                  ))}
-                  {aiInsight.opposedLaws.slice(0, 1).map((law) => (
-                    <span
-                      key={law}
-                      style={{
-                        fontSize: 10,
-                        padding: '2px 7px',
-                        borderRadius: 4,
-                        background: '#FEF2F2',
-                        border: '1px solid #FECACA',
-                        color: '#991B1B',
-                        fontWeight: 600,
-                      }}
-                    >
-                      ✕ Opposed: {law.slice(0, 28)}
-                    </span>
-                  ))}
+              {/* THIS MEP's Individual Roll-Call Votes (Zero truncation, Zero group copy-paste) */}
+              {aiInsight.individualVotes.length > 0 && (
+                <div style={{ marginTop: 10, paddingTop: 8, borderTop: `1px solid ${DW_COLORS.border}` }}>
+                  <div style={{ fontSize: 9.5, fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.05em', color: DW_COLORS.inkSoft, marginBottom: 6 }}>
+                    Recent Individual Roll-Call Votes ({selectedMep.fullName})
+                  </div>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+                    {aiInsight.individualVotes.slice(0, 4).map((v) => {
+                      const posColor =
+                        v.position === 'FOR'
+                          ? '#15803D'
+                          : v.position === 'AGAINST'
+                          ? '#B91C1C'
+                          : '#64748B';
+                      const posBg =
+                        v.position === 'FOR'
+                          ? '#ECFDF5'
+                          : v.position === 'AGAINST'
+                          ? '#FEF2F2'
+                          : '#F1F5F9';
+                      const posLabel =
+                        v.position === 'FOR'
+                          ? 'FOR'
+                          : v.position === 'AGAINST'
+                          ? 'AGAINST'
+                          : v.position === 'ABSTENTION'
+                          ? 'ABSTAIN'
+                          : 'NO VOTE';
+                      return (
+                        <a
+                          key={v.voteId}
+                          href={v.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          style={{
+                            display: 'flex',
+                            alignItems: 'flex-start',
+                            gap: 8,
+                            textDecoration: 'none',
+                            color: DW_COLORS.ink,
+                            fontSize: 11.5,
+                            lineHeight: 1.38,
+                          }}
+                        >
+                          <span
+                            style={{
+                              fontSize: 9.5,
+                              fontWeight: 800,
+                              padding: '2px 6px',
+                              borderRadius: 3,
+                              background: posBg,
+                              color: posColor,
+                              flexShrink: 0,
+                              marginTop: 1,
+                              minWidth: 54,
+                              textAlign: 'center',
+                            }}
+                          >
+                            {posLabel}
+                          </span>
+                          <span style={{ flex: 1 }}>
+                            <span style={{ fontWeight: 600 }}>{cleanWordTruncate(v.title, 82)}</span>
+                            <span style={{ color: DW_COLORS.inkSoft, fontSize: 10.5 }}> · {v.date}</span>
+                            {v.brokeWithGroup && (
+                              <span
+                                style={{
+                                  marginLeft: 6,
+                                  fontSize: 9.5,
+                                  fontWeight: 800,
+                                  padding: '1px 5px',
+                                  borderRadius: 3,
+                                  background: '#FEF3C7',
+                                  color: '#92400E',
+                                }}
+                              >
+                                Broke with {selectedMep.politicalGroup}
+                              </span>
+                            )}
+                          </span>
+                        </a>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {/* Individual Plenary Speeches */}
+              {aiInsight.recentSpeeches.length > 0 && (
+                <div style={{ marginTop: 8, paddingTop: 8, borderTop: `1px solid ${DW_COLORS.border}` }}>
+                  <div style={{ fontSize: 9.5, fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.05em', color: DW_COLORS.inkSoft, marginBottom: 4 }}>
+                    Recent Strasbourg Speeches
+                  </div>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
+                    {aiInsight.recentSpeeches.slice(0, 2).map((sp, i) => (
+                      <div key={i} style={{ fontSize: 11.5, color: '#334155', lineHeight: 1.4 }}>
+                        <span style={{ color: DW_COLORS.inkSoft, fontWeight: 600 }}>{sp.date} · </span>
+                        {cleanWordTruncate(sp.topic, 86)}
+                      </div>
+                    ))}
+                  </div>
                 </div>
               )}
             </div>

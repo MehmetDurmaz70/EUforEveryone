@@ -9,22 +9,29 @@ import { fetchHowTheyVoteProcedures } from '../fetchers/votesFetcher';
 import {
   EuNewsItem,
   EuPulseSnapshot,
+  GeoScope,
   InstitutionId,
   LegislativeProcedure,
+  MepDetailedProfile,
   MepMember,
   SourceHealth,
 } from '../types';
+import { EuSqliteStore } from './dbStore';
+import { extractGeoAndPolicy } from './geoExtractor';
 
 export interface SnapshotFilters {
   institutions?: InstitutionId[];
   policyArea?: string;
   country?: string;
+  geoScope?: GeoScope;
+  region?: string;
   fromMs?: number;
   toMs?: number;
   limit?: number;
 }
 
 export class EuFeedStore extends EventEmitter {
+  private db = new EuSqliteStore();
   private news: EuNewsItem[] = [...GLOBAL_ARCHIVE_NEWS];
   private meps: MepMember[] = buildFallbackMeps();
   private procedures: LegislativeProcedure[] = [...FALLBACK_PROCEDURES];
@@ -32,7 +39,26 @@ export class EuFeedStore extends EventEmitter {
   private lastUpdated: string = new Date().toISOString();
   private pulseCursor = 0;
 
+  async init(): Promise<void> {
+    await this.db.init();
+    const persistedNews = this.db.getAllDocuments(1500);
+    if (persistedNews.length > 0) {
+      this.news = persistedNews;
+    } else {
+      this.db.upsertDocuments(GLOBAL_ARCHIVE_NEWS);
+    }
+
+    const persistedProcs = this.db.getAllProcedures();
+    if (persistedProcs.length > 0) {
+      this.procedures = persistedProcs;
+    } else {
+      this.db.upsertProcedures(FALLBACK_PROCEDURES);
+    }
+  }
+
   async refreshAll(): Promise<EuPulseSnapshot> {
+    await this.db.init();
+
     const [rssRes, ecArchRes, echoRes, mepsRes, epProcRes, votesRes] = await Promise.all([
       fetchAllEuRssFeeds(),
       fetchEcHistoricalArchive(),
@@ -42,44 +68,36 @@ export class EuFeedStore extends EventEmitter {
       fetchHowTheyVoteProcedures(),
     ]);
 
-    // Merge live RSS + 5-year EC Press Corner Archive + Global ECHO Aid + Historical Milestones
-    const mergedNews: EuNewsItem[] = [
+    // Persist newly fetched documents into SQLite (merging & preserving existing fullText!)
+    const incomingNews: EuNewsItem[] = [
       ...rssRes.items,
       ...ecArchRes.items,
       ...echoRes.items,
       ...GLOBAL_ARCHIVE_NEWS,
     ];
-
-    const seen = new Set<string>();
-    this.news = mergedNews
-      .filter((item) => {
-        const key = item.title.toLowerCase().trim();
-        if (seen.has(key)) return false;
-        seen.add(key);
-        return true;
-      })
-      .sort((a, b) => new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime())
-      .slice(0, 600);
+    this.db.upsertDocuments(incomingNews);
+    this.news = this.db.getAllDocuments(1200);
 
     if (mepsRes.meps.length >= 100) {
       this.meps = mepsRes.meps;
     }
 
-    // Merge landmark OLP laws + 5-year HowTheyVote main votes + EP Open Data procedures
+    // Merge landmark OLP laws + 5-year HowTheyVote main votes + enriched EP Open Data procedures
     const liveProcedures = [...votesRes.procedures, ...epProcRes.procedures];
     const procSeen = new Set<string>();
-    this.procedures = [...FALLBACK_PROCEDURES, ...liveProcedures]
-      .filter((p) => {
-        const k = `${p.reference.toUpperCase()}-${p.shortTitle.slice(0, 24).toLowerCase()}`;
-        if (procSeen.has(k)) return false;
-        procSeen.add(k);
-        return true;
-      })
-      .sort((a, b) => {
-        const da = new Date(a.voteResult?.date || a.lastUpdated || 0).getTime();
-        const db = new Date(b.voteResult?.date || b.lastUpdated || 0).getTime();
-        return db - da;
-      });
+    const mergedProcedures = [...FALLBACK_PROCEDURES, ...liveProcedures].filter((p) => {
+      const k = `${p.reference.toUpperCase()}-${p.shortTitle.slice(0, 24).toLowerCase()}`;
+      if (procSeen.has(k)) return false;
+      procSeen.add(k);
+      return true;
+    });
+
+    this.db.upsertProcedures(mergedProcedures);
+    this.procedures = this.db.getAllProcedures().sort((a, b) => {
+      const da = new Date(a.introducedDate || a.lastUpdated || 0).getTime();
+      const db = new Date(b.introducedDate || b.lastUpdated || 0).getTime();
+      return da - db;
+    });
 
     this.sourceHealth = [
       ...rssRes.health,
@@ -94,6 +112,71 @@ export class EuFeedStore extends EventEmitter {
     const snapshot = this.getSnapshot();
     this.emit('snapshot', snapshot);
     return snapshot;
+  }
+
+  importHistoricalDocuments(
+    rawItems: Array<{
+      title: string;
+      description?: string;
+      fullText?: string;
+      url?: string;
+      publishedAt?: string;
+      institution?: InstitutionId;
+    }>
+  ): number {
+    const mapped: EuNewsItem[] = rawItems
+      .filter((r) => r && r.title)
+      .map((r, idx) => {
+        const inst: InstitutionId = r.institution || 'council';
+        const instName =
+          inst === 'commission'
+            ? 'European Commission'
+            : inst === 'parliament'
+            ? 'European Parliament'
+            : inst === 'ecb'
+            ? 'European Central Bank'
+            : 'Council of the EU';
+        const desc = r.description || (r.fullText ? r.fullText.slice(0, 400) : r.title);
+        const geo = extractGeoAndPolicy(r.title, desc, inst, r.fullText || '');
+        return {
+          id: `imp-${Date.now()}-${idx}`,
+          institution: inst,
+          institutionName: instName,
+          title: r.title.trim(),
+          description: desc.slice(0, 750),
+          fullText: r.fullText,
+          url: r.url || 'https://www.consilium.europa.eu/en/press/',
+          publishedAt: r.publishedAt ? new Date(r.publishedAt).toISOString() : new Date().toISOString(),
+          countries: geo.countries,
+          countryNames: geo.countryNames,
+          geoScope: geo.geoScope,
+          region: geo.region,
+          regions: geo.regions,
+          policyArea: geo.policyArea,
+          procedureRef: geo.procedureRef,
+          isLiveFetched: false,
+        };
+      });
+
+    const count = this.db.upsertDocuments(mapped);
+    this.news = this.db.getAllDocuments(1200);
+    return count;
+  }
+
+  searchDocuments(query: string, limit = 150): EuNewsItem[] {
+    return this.db.searchDocuments(query, limit);
+  }
+
+  getCachedMepProfile(id: string): MepDetailedProfile | null {
+    return this.db.getCachedMepProfile(id);
+  }
+
+  saveMepProfile(profile: MepDetailedProfile): void {
+    this.db.saveMepProfile(profile);
+  }
+
+  getDbStats() {
+    return this.db.getStats();
   }
 
   findMepById(id: string): MepMember | undefined {
@@ -111,11 +194,10 @@ export class EuFeedStore extends EventEmitter {
         const ts = new Date(n.publishedAt).getTime();
         return ts >= filters.fromMs! && ts <= filters.toMs!;
       });
-      // Filter laws & votes by selected time range too (keep active laws if narrow window)
       const rangeSpanDays = (filters.toMs - filters.fromMs) / 86_400_000;
       if (rangeSpanDays >= 20) {
         const inRangeProcs = filteredProcedures.filter((p) => {
-          const ts = new Date(p.voteResult?.date || p.lastUpdated).getTime();
+          const ts = new Date(p.voteResult?.date || p.lastUpdated || p.introducedDate).getTime();
           return ts >= filters.fromMs! && ts <= filters.toMs!;
         });
         if (inRangeProcs.length > 0) {
@@ -131,6 +213,19 @@ export class EuFeedStore extends EventEmitter {
 
     if (filters?.policyArea && filters.policyArea !== 'All') {
       filteredNews = filteredNews.filter((n) => n.policyArea === filters.policyArea);
+    }
+
+    if (filters?.geoScope) {
+      filteredNews = filteredNews.filter((n) => n.geoScope === filters.geoScope);
+    }
+
+    if (filters?.region && filters.region !== 'All') {
+      const targetReg = filters.region.toLowerCase();
+      filteredNews = filteredNews.filter(
+        (n) =>
+          n.region.toLowerCase() === targetReg ||
+          (n.regions || []).some((r) => r.toLowerCase() === targetReg)
+      );
     }
 
     if (filters?.country && filters.country !== 'ALL') {
@@ -158,33 +253,17 @@ export class EuFeedStore extends EventEmitter {
       totalAvailableNews: this.news.length,
       news: filteredNews,
       institutions: EU_INSTITUTIONS,
-      meps: this.meps,
       politicalGroups,
+      meps: this.meps,
       procedures: filteredProcedures,
       sourceHealth: this.sourceHealth,
     };
   }
 
-  nextLivePulse(): {
-    timestamp: string;
-    eventId: string;
-    highlightedItem: EuNewsItem | null;
-    totalNews: number;
-    liveSources: number;
-    totalSources: number;
-  } {
-    const geoTagged = this.news.filter((n) => n.countries.length > 0);
-    const pool = geoTagged.length > 0 ? geoTagged : this.news;
-    const item = pool.length > 0 ? pool[this.pulseCursor % pool.length] : null;
-    this.pulseCursor = (this.pulseCursor + 1) % Math.max(1, pool.length);
-    const liveSources = this.sourceHealth.filter((s) => s.status === 'live').length;
-    return {
-      timestamp: new Date().toISOString(),
-      eventId: `pulse-${Date.now()}`,
-      highlightedItem: item,
-      totalNews: this.news.length,
-      liveSources,
-      totalSources: this.sourceHealth.length,
-    };
+  nextLivePulse(): EuNewsItem | null {
+    if (this.news.length === 0) return null;
+    const item = this.news[this.pulseCursor % this.news.length];
+    this.pulseCursor = (this.pulseCursor + 1) % this.news.length;
+    return item;
   }
 }

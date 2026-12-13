@@ -119,7 +119,7 @@ export const InstitutionsHub: React.FC<Props> = ({
               <div style={{ fontSize: 10.5, fontWeight: 700, color: '#64748B', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
                 Political Groups Explained
               </div>
-              <div style={{ fontSize: 18, fontWeight: 700, fontFamily: 'Georgia, serif', color: '#0F172A', marginTop: 3 }}>
+              <div style={{ fontSize: 18, fontWeight: 800, letterSpacing: '-0.02em', color: '#0F172A', marginTop: 3 }}>
                 What do the parties in Parliament stand for?
               </div>
             </div>
@@ -259,10 +259,10 @@ export const InstitutionsHub: React.FC<Props> = ({
               <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
                 <InstitutionLogoImg id={inst.id} size={42} />
                 <div>
-                  <h3 style={{ margin: 0, fontSize: 20, fontFamily: 'Georgia, serif', color: '#0F172A' }}>
+                  <h3 style={{ margin: 0, fontSize: 20, fontWeight: 800, letterSpacing: '-0.02em', color: '#0F172A' }}>
                     {inst.name}
                   </h3>
-                  <div style={{ fontSize: 11.5, color: '#64748B', fontFamily: 'monospace' }}>
+                  <div style={{ fontSize: 11.5, color: '#64748B', fontWeight: 600 }}>
                     {inst.city} · {inst.treatyBasis}
                   </div>
                 </div>

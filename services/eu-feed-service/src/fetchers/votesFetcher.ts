@@ -1,4 +1,4 @@
-import { GroupVoteBreakdown, LegislativeProcedure, SourceHealth } from '../types';
+import { GroupVoteBreakdown, LegislativeProcedure, ProcedureEvent, ProcedureType, SourceHealth } from '../types';
 import { POLITICAL_GROUPS } from '../data/institutions';
 import { extractGeoAndPolicy } from '../services/geoExtractor';
 
@@ -127,9 +127,116 @@ async function fetchVotePage(page: number): Promise<LegislativeProcedure[]> {
             v.amendment_subject ? ` · ${v.amendment_subject}` : ''
           }.`;
 
+      const isResolution =
+        String(ref).startsWith('B') ||
+        String(ref).startsWith('RC-B') ||
+        subjectText.includes('resolution') ||
+        title.toLowerCase().startsWith('case of ') ||
+        title.toLowerCase().startsWith('condemnation of ');
+      const procedureType: ProcedureType = isResolution
+        ? 'RSP'
+        : isFinalAgreement
+        ? 'COD'
+        : String(ref).startsWith('A')
+        ? 'INI'
+        : 'VOTE';
+
+      // Build authentic variable-length legislative timeline (NOT fake static 6 steps!)
+      const events: ProcedureEvent[] = isResolution
+        ? [
+            {
+              institution: 'parliament',
+              stage: 'MOTION',
+              label: 'Motion for Resolution Tabled',
+              detail: `Parliamentary political groups tabled ${ref} for urgent Plenary debate.`,
+              status: 'completed',
+            },
+            {
+              date: voteDate,
+              institution: 'parliament',
+              stage: 'PLENARY_VOTE',
+              label: passed ? 'EP Plenary Resolution Adopted' : 'EP Plenary Resolution Rejected',
+              detail: voteHeadline,
+              status: 'completed',
+            },
+          ]
+        : [
+            {
+              institution: 'commission',
+              stage: 'INITIATIVE',
+              label: 'Legislative Initiative / Commission Draft',
+              detail: `Registered under reference ${ref}.`,
+              status: 'completed',
+            },
+            {
+              institution: 'parliament',
+              stage: 'COMMITTEE',
+              label: `Committee Scrutiny (${committees[0]?.abbreviation || 'EP Committee'})`,
+              detail: `Reviewed and amended by ${leadCommittee}.`,
+              status: 'completed',
+            },
+            ...(isFinalAgreement
+              ? [
+                  {
+                    institution: 'joint' as const,
+                    stage: 'TRILOGUE',
+                    label: 'Parliament–Council Provisional Agreement (Trilogue)',
+                    detail: 'Negotiators reached inter-institutional compromise text prior to final Plenary vote.',
+                    status: 'completed' as const,
+                  },
+                ]
+              : []),
+            {
+              date: voteDate,
+              institution: 'parliament',
+              stage: 'PLENARY_VOTE',
+              label: passed ? 'EP Plenary Main Vote (Adopted)' : 'EP Plenary Main Vote (Rejected / Returned)',
+              detail: voteHeadline,
+              status: isCompleted || !passed ? 'completed' : 'current',
+              isLoopBack: !passed,
+            },
+            ...(passed && isCompleted
+              ? [
+                  {
+                    date: voteDate,
+                    institution: 'joint' as const,
+                    stage: 'ADOPTED',
+                    label: 'Concluded in EU Legislative Cycle',
+                    detail: 'Approved text concluded Parliament stage and moved to final enactment.',
+                    status: 'completed' as const,
+                  },
+                ]
+              : passed
+              ? [
+                  {
+                    institution: 'council' as const,
+                    stage: 'COUNCIL',
+                    label: 'Next: Council of the EU & Inter-Institutional Finalisation',
+                    detail: 'Awaiting member-state sign-off or trilogue conclusion.',
+                    status: 'upcoming' as const,
+                  },
+                ]
+              : [
+                  {
+                    institution: 'parliament' as const,
+                    stage: 'RETURNED',
+                    label: 'Blocked / Returned to Committee for Redrafting',
+                    detail: `Proposal did not clear Plenary majority and was stalled or returned to ${leadCommittee}.`,
+                    status: 'current' as const,
+                    isLoopBack: true,
+                  },
+                ]),
+          ];
+
+      // Estimate initial introduction date (for COD bills ~6 months before vote; for resolutions same week)
+      const introTs = isNaN(voteTs.getTime())
+        ? new Date()
+        : new Date(voteTs.getTime() - (isResolution ? 5 : isFinalAgreement ? 240 : 120) * 86_400_000);
+
       return {
         id: `htv-${v.id || `${page}-${idx}`}`,
         reference: String(ref),
+        procedureType,
         shortTitle: title.length > 76 ? `${title.slice(0, 73)}...` : title,
         title,
         policyArea: geo.policyArea,
@@ -141,14 +248,16 @@ async function fetchVotePage(page: number): Promise<LegislativeProcedure[]> {
           : hasRollCall
           ? `Rejected in Plenary (${totalAgainst} Against vs ${totalFor} For), blocking or sending the proposal back to committee.`
           : `Rejected by European Parliament on ${voteDate}, blocking or returning the proposal for revision.`,
-        proposedBy: 'European Commission / EP Committee Initiative',
+        proposedBy: isResolution ? 'European Parliament Political Groups' : 'European Commission / EP Committee Initiative',
         leadCommittee,
         voteHeadline,
         progressPercent: isCompleted ? 100 : passed ? 67 : 50,
+        introducedDate: introTs.toISOString(),
         lastUpdated: isNaN(voteTs.getTime()) ? new Date().toISOString() : voteTs.toISOString(),
-        affectedCountries: countries.length > 0 ? countries : ['FRA', 'DEU'],
+        affectedCountries: countries.length > 0 ? countries : [],
         currentStage: isCompleted ? 'adopted' : passed ? 'council_position' : 'ep_plenary_1st',
         officialUrl: `https://howtheyvote.eu/votes/${v.id}`,
+        events,
         stages: [
           { key: 'commission_proposal', label: 'Proposal / Initiative', institution: 'commission', status: 'completed', note: 'Submitted for EU legislative consideration.' },
           { key: 'ep_committee', label: 'EP Committee Report', institution: 'parliament', status: 'completed', note: `Reviewed in ${leadCommittee}.` },

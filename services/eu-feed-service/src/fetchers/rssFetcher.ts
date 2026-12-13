@@ -99,6 +99,36 @@ function parseDate(raw: unknown, fallbackIndex: number): string {
   return new Date(Date.now() - (fallbackIndex * 3 + 1) * 3_600_000).toISOString();
 }
 
+async function fetchArticleBody(url: string): Promise<string> {
+  if (!url || !url.startsWith('http')) return '';
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 3800);
+    const res = await fetch(url, {
+      signal: controller.signal,
+      headers: {
+        'User-Agent': 'EUforCitizens-MIS233-AcademicResearch/3.0',
+        Accept: 'text/html,application/xhtml+xml',
+      },
+    });
+    clearTimeout(timer);
+    if (!res.ok) return '';
+    const html = await res.text();
+    // Strip scripts, styles, nav, footer and collect meaningful paragraph text
+    const cleaned = html
+      .replace(/<script[\s\S]*?<\/script>/gi, ' ')
+      .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+      .replace(/<nav[\s\S]*?<\/nav>/gi, ' ')
+      .replace(/<footer[\s\S]*?<\/footer>/gi, ' ');
+    const paras = Array.from(cleaned.matchAll(/<p[^>]*>([\s\S]*?)<\/p>/gi))
+      .map((m) => stripHtml(m[1]))
+      .filter((p) => p.length > 45 && !/cookie|javascript|privacy policy|all rights reserved/i.test(p));
+    return paras.slice(0, 12).join(' ').slice(0, 2800);
+  } catch {
+    return '';
+  }
+}
+
 async function fetchSingleFeed(feed: FeedConfig): Promise<{ items: EuNewsItem[]; health: SourceHealth }> {
   const checkedAt = new Date().toISOString();
   try {
@@ -107,7 +137,7 @@ async function fetchSingleFeed(feed: FeedConfig): Promise<{ items: EuNewsItem[];
     const res = await fetch(feed.url, {
       signal: controller.signal,
       headers: {
-        'User-Agent': 'EUforCitizens-MIS233-AcademicResearch/1.0 (+https://github.com/MehmetDurmaz70/EUforCitizens)',
+        'User-Agent': 'EUforCitizens-MIS233-AcademicResearch/3.0 (+https://github.com/MehmetDurmaz70/EUforCitizens)',
         Accept: 'application/rss+xml, application/xml, text/xml, application/atom+xml, */*',
       },
     });
@@ -127,7 +157,13 @@ async function fetchSingleFeed(feed: FeedConfig): Promise<{ items: EuNewsItem[];
       rawItems = Array.isArray(doc.feed.entry) ? doc.feed.entry : [doc.feed.entry];
     }
 
-    const items: EuNewsItem[] = rawItems.slice(0, 35).map((entry: any, idx: number) => {
+    const sliced = rawItems.slice(0, 35);
+    // Extract full body text for the 6 newest bulletins per feed so countries mentioned inside the body are caught!
+    const fullBodies = await Promise.all(
+      sliced.slice(0, 6).map((entry: any) => fetchArticleBody(asLink(entry.link) || asText(entry.guid)))
+    );
+
+    const items: EuNewsItem[] = sliced.map((entry: any, idx: number) => {
       const title = asText(entry.title) || `${feed.institutionName} update`;
       const rawDesc =
         asText(entry.description) ||
@@ -135,17 +171,19 @@ async function fetchSingleFeed(feed: FeedConfig): Promise<{ items: EuNewsItem[];
         asText(entry['content:encoded']) ||
         asText(entry.content) ||
         '';
-      // Ensure description carries rich context if RSS description is empty or identical to title
+      const fullText = idx < 6 && fullBodies[idx] ? fullBodies[idx] : undefined;
       const description =
         rawDesc && rawDesc.toLowerCase() !== title.toLowerCase()
           ? rawDesc
-          : `${feed.institutionName} published an official bulletin regarding "${title}". Open the official source link to read the complete EU text and legislative context.`;
+          : fullText
+          ? fullText.slice(0, 420)
+          : `${feed.institutionName} published an official bulletin regarding "${title}".`;
       const url = asLink(entry.link) || asText(entry.guid) || feed.url;
       const publishedAt = parseDate(
         entry.pubDate || entry['a10:updated'] || entry['dc:date'] || entry.published || entry.updated,
         idx
       );
-      const geo = extractGeoAndPolicy(title, description, feed.institution);
+      const geo = extractGeoAndPolicy(title, description, feed.institution, fullText || '');
       const safeId = `${feed.institution}-${idx}-${Buffer.from(title.slice(0, 40)).toString('base64url').slice(0, 14)}`;
 
       return {
@@ -154,11 +192,14 @@ async function fetchSingleFeed(feed: FeedConfig): Promise<{ items: EuNewsItem[];
         institutionName: feed.institutionName,
         title,
         description: description.slice(0, 750),
+        fullText,
         url,
         publishedAt,
         countries: geo.countries,
         countryNames: geo.countryNames,
+        geoScope: geo.geoScope,
         region: geo.region,
+        regions: geo.regions,
         policyArea: geo.policyArea,
         procedureRef: geo.procedureRef,
         isLiveFetched: true,

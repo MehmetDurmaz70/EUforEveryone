@@ -1,5 +1,7 @@
 export type InstitutionId = 'commission' | 'parliament' | 'council' | 'ecb';
 
+export type GeoScope = 'country' | 'region' | 'eu-wide';
+
 export type PolicyArea =
   | 'Economy & Trade'
   | 'Foreign Policy & Security'
@@ -16,11 +18,14 @@ export interface EuNewsItem {
   institutionName: string;
   title: string;
   description: string;
+  fullText?: string;
   url: string;
   publishedAt: string;
-  countries: string[]; // ISO Alpha-3 codes (empty or specific countries, no fake BEL padding)
+  countries: string[]; // Direct ISO Alpha-3 country mentions (zero fake padding)
   countryNames: string[];
-  region: string; // Europe, Africa, MENA, Asia-Pacific, Americas, Global
+  geoScope: GeoScope;
+  region: string; // Primary display scope: EU-Wide, Europe & Neighborhood, Middle East, Black Sea, Africa, Asia-Pacific, Americas, EU-27
+  regions: string[]; // All matched geographic scopes/regions
   policyArea: PolicyArea;
   procedureRef?: string;
   isLiveFetched: boolean;
@@ -53,12 +58,35 @@ export interface MepMember {
   profileUrl?: string;
 }
 
+export interface MepCommitteeRole {
+  code: string;
+  name: string;
+  role: string;
+}
+
+export interface MepIndividualVote {
+  voteId: string;
+  title: string;
+  date: string;
+  position: 'FOR' | 'AGAINST' | 'ABSTENTION' | 'DID_NOT_VOTE';
+  groupPosition?: string;
+  brokeWithGroup: boolean;
+  result: string;
+  url: string;
+}
+
+export interface MepSpeechTopic {
+  date: string;
+  topic: string;
+}
+
 export interface MepDetailedProfile {
   id: string;
   fullName: string;
   countryCode: string;
   countryName: string;
   politicalGroup: string;
+  nationalParty?: string;
   photoUrl?: string;
   profileUrl?: string;
   birthDate?: string;
@@ -70,6 +98,11 @@ export interface MepDetailedProfile {
   leadershipRoles: number;
   activeSinceYear: number;
   recentRoles: string[];
+  committees: MepCommitteeRole[];
+  delegations: string[];
+  individualVotes: MepIndividualVote[];
+  partyLoyaltyPct?: number;
+  recentSpeeches: MepSpeechTopic[];
   fetchedLive: boolean;
 }
 
@@ -128,9 +161,22 @@ export interface GroupVoteBreakdown {
   abstentions: number;
 }
 
+export type ProcedureType = 'COD' | 'CNS' | 'NLE' | 'APP' | 'INI' | 'RSP' | 'VOTE';
+
+export interface ProcedureEvent {
+  date?: string;
+  institution: InstitutionId | 'joint';
+  stage: string;
+  label: string;
+  detail: string;
+  status: 'completed' | 'current' | 'upcoming';
+  isLoopBack?: boolean;
+}
+
 export interface LegislativeProcedure {
   id: string;
   reference: string;
+  procedureType?: ProcedureType;
   title: string;
   shortTitle: string;
   policyArea: PolicyArea;
@@ -141,10 +187,12 @@ export interface LegislativeProcedure {
   rapporteurs?: string;
   voteHeadline?: string;
   progressPercent?: number;
+  introducedDate: string; // First proposal/introduction date for chronological sorting
   lastUpdated: string;
   affectedCountries: string[];
   currentStage: OlpStageKey;
   stages: OlpStage[];
+  events?: ProcedureEvent[]; // Authentic variable-length chronological journey
   voteResult?: {
     date: string;
     totalFor: number;

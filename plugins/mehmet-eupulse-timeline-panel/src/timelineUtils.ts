@@ -4,11 +4,14 @@ export interface WireItem {
   institutionName: string;
   title: string;
   description: string;
+  fullText?: string;
   url: string;
   publishedAt: number;
   countries: string[];
   countryNames: string[];
+  geoScope?: string;
   region: string;
+  regions?: string[];
   policyArea: string;
   procedureRef?: string;
 }
@@ -64,6 +67,18 @@ export function formatClockBadge(ts: number): string {
   const hh = String(d.getHours()).padStart(2, '0');
   const mm = String(d.getMinutes()).padStart(2, '0');
   return `${hh}:${mm}`;
+}
+
+export function formatDwTimeLabel(ts: number, nowMs = Date.now()): string {
+  const diffMin = Math.max(0, Math.round((nowMs - ts) / 60_000));
+  if (diffMin < 60) return `${Math.max(1, diffMin)} minutes ago`;
+  const diffHr = Math.round(diffMin / 60);
+  if (diffHr < 24) return `${diffHr} hour${diffHr === 1 ? '' : 's'} ago`;
+  return new Date(ts).toLocaleDateString('en-GB', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  });
 }
 
 export function quickClientSummary(title: string, description: string): string {

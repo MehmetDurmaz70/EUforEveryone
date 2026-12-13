@@ -1,10 +1,12 @@
 import React, { useMemo, useState } from 'react';
 import { PanelProps } from '@grafana/data';
 import { COUNTRY_META_LIST, INSTITUTION_LABELS } from '../data/countryLookup';
+import { DW_COLORS, DW_FONT } from '../theme/dwTokens';
 import {
   DrawerSelection,
   EuInstitution,
   EuNewsItem,
+  GeoScope,
   InstitutionId,
   LegislativeProcedure,
   MapCameraPreset,
@@ -36,10 +38,13 @@ function parseNewsFromFrame(frame: any): EuNewsItem[] {
   const instNames = getCol('institutionName');
   const titles = getCol('title');
   const descs = getCol('description');
+  const fullTexts = getCol('fullText');
   const urls = getCol('url');
   const countriesCol = getCol('countries');
   const countryNamesCol = getCol('countryNames');
+  const geoScopesCol = getCol('geoScope');
   const regionsCol = getCol('region');
+  const regionsListCol = getCol('regions');
   const policies = getCol('policyArea');
   const procRefs = getCol('procedureRef');
   const isLives = getCol('isLiveFetched');
@@ -48,17 +53,21 @@ function parseNewsFromFrame(frame: any): EuNewsItem[] {
   for (let i = 0; i < titles.length; i++) {
     const cStr = String(countriesCol[i] || '');
     const cnStr = String(countryNamesCol[i] || '');
+    const rListStr = String(regionsListCol[i] || '');
     items.push({
       id: String(ids[i] || `row-${i}`),
       institution: (insts[i] || 'commission') as InstitutionId,
       institutionName: String(instNames[i] || ''),
       title: String(titles[i] || ''),
       description: String(descs[i] || ''),
+      fullText: fullTexts[i] ? String(fullTexts[i]) : undefined,
       url: String(urls[i] || ''),
       publishedAt: times[i] ? new Date(Number(times[i])).toISOString() : new Date().toISOString(),
       countries: cStr ? cStr.split(',').filter(Boolean) : [],
       countryNames: cnStr ? cnStr.split(',').map((s) => s.trim()).filter(Boolean) : [],
+      geoScope: (geoScopesCol[i] || (cStr ? 'country' : 'eu-wide')) as GeoScope,
       region: String(regionsCol[i] || 'EU-Wide'),
+      regions: rListStr ? rListStr.split(',').map((s) => s.trim()).filter(Boolean) : [String(regionsCol[i] || 'EU-Wide')],
       policyArea: String(policies[i] || 'Economy & Trade'),
       procedureRef: procRefs[i] ? String(procRefs[i]) : undefined,
       isLiveFetched: Boolean(isLives[i]),
@@ -192,10 +201,10 @@ export const EuPulseMapPanel: React.FC<Props> = ({ options, data, width, height 
         width,
         height,
         overflow: 'hidden',
-        borderRadius: 6,
-        border: '1px solid #E2E8F0',
-        fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif',
-        color: '#0F172A',
+        borderRadius: 4,
+        border: `1px solid ${DW_COLORS.border}`,
+        fontFamily: DW_FONT,
+        color: DW_COLORS.ink,
         background: '#FFFFFF',
       }}
     >
@@ -376,6 +385,64 @@ export const EuPulseMapPanel: React.FC<Props> = ({ options, data, width, height 
               onSelectInstitution={(id) => setSelection({ kind: 'institution', id })}
               onCameraPresetChange={setCameraPreset}
             />
+          </div>
+
+          {/* Top Geographic Scope Bar (EU-Wide + Regional Scopes — separate from single countries!) */}
+          <div
+            style={{
+              position: 'absolute',
+              top: 56,
+              left: '50%',
+              transform: 'translateX(-50%)',
+              display: 'flex',
+              alignItems: 'center',
+              gap: 4,
+              background: 'rgba(255,255,255,0.96)',
+              border: `1px solid ${DW_COLORS.borderStrong}`,
+              borderRadius: 4,
+              padding: '3px 6px',
+              boxShadow: '0 2px 10px rgba(15,23,42,0.08)',
+              zIndex: 13,
+              maxWidth: 'calc(100% - 340px)',
+              overflowX: 'auto',
+            }}
+          >
+            <span style={{ fontSize: 9.5, fontWeight: 800, color: DW_COLORS.inkSoft, textTransform: 'uppercase', letterSpacing: '0.05em', padding: '0 4px', whiteSpace: 'nowrap' }}>
+              In Focus
+            </span>
+            {(
+              [
+                { label: 'EU-Wide (All 27)', scopeType: 'eu-wide' as const },
+                { label: 'Middle East', scopeType: 'region' as const },
+                { label: 'Black Sea', scopeType: 'region' as const },
+                { label: 'Africa', scopeType: 'region' as const },
+                { label: 'Western Balkans', scopeType: 'region' as const },
+                { label: 'Indo-Pacific', scopeType: 'region' as const },
+                { label: 'Americas', scopeType: 'region' as const },
+              ]
+            ).map((sc) => {
+              const active = selection?.kind === 'scope' && selection.label === sc.label;
+              return (
+                <button
+                  key={sc.label}
+                  type="button"
+                  onClick={() => setSelection({ kind: 'scope', label: sc.label, scopeType: sc.scopeType })}
+                  style={{
+                    padding: '3px 8px',
+                    fontSize: 11,
+                    fontWeight: active ? 800 : 600,
+                    borderRadius: 3,
+                    border: 'none',
+                    cursor: 'pointer',
+                    whiteSpace: 'nowrap',
+                    background: active ? DW_COLORS.euBlue : 'transparent',
+                    color: active ? '#FFFFFF' : '#334155',
+                  }}
+                >
+                  {sc.label}
+                </button>
+              );
+            })}
           </div>
 
           {/* Minimal White Institution Filter Strip (Top Right on Map when drawer closed) */}

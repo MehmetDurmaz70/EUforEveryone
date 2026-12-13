@@ -1,16 +1,21 @@
 export type InstitutionId = 'commission' | 'parliament' | 'council' | 'ecb';
 
+export type GeoScope = 'country' | 'region' | 'eu-wide';
+
 export interface EuNewsItem {
   id: string;
   institution: InstitutionId;
   institutionName: string;
   title: string;
   description: string;
+  fullText?: string;
   url: string;
   publishedAt: string;
   countries: string[];
   countryNames: string[];
+  geoScope?: GeoScope;
   region: string;
+  regions?: string[];
   policyArea: string;
   procedureRef?: string;
   isLiveFetched: boolean;
@@ -43,12 +48,35 @@ export interface MepMember {
   profileUrl?: string;
 }
 
+export interface MepCommitteeRole {
+  code: string;
+  name: string;
+  role: string;
+}
+
+export interface MepIndividualVote {
+  voteId: string;
+  title: string;
+  date: string;
+  position: 'FOR' | 'AGAINST' | 'ABSTENTION' | 'DID_NOT_VOTE';
+  groupPosition?: string;
+  brokeWithGroup: boolean;
+  result: string;
+  url: string;
+}
+
+export interface MepSpeechTopic {
+  date: string;
+  topic: string;
+}
+
 export interface MepDetailedProfile {
   id: string;
   fullName: string;
   countryCode: string;
   countryName: string;
   politicalGroup: string;
+  nationalParty?: string;
   photoUrl?: string;
   profileUrl?: string;
   birthDate?: string;
@@ -60,6 +88,11 @@ export interface MepDetailedProfile {
   leadershipRoles: number;
   activeSinceYear: number;
   recentRoles: string[];
+  committees?: MepCommitteeRole[];
+  delegations?: string[];
+  individualVotes?: MepIndividualVote[];
+  partyLoyaltyPct?: number;
+  recentSpeeches?: MepSpeechTopic[];
   fetchedLive: boolean;
 }
 
@@ -118,9 +151,22 @@ export interface GroupVoteBreakdown {
   abstentions: number;
 }
 
+export type ProcedureType = 'COD' | 'CNS' | 'NLE' | 'APP' | 'INI' | 'RSP' | 'VOTE';
+
+export interface ProcedureEvent {
+  date?: string;
+  institution: InstitutionId | 'joint';
+  stage: string;
+  label: string;
+  detail: string;
+  status: 'completed' | 'current' | 'upcoming';
+  isLoopBack?: boolean;
+}
+
 export interface LegislativeProcedure {
   id: string;
   reference: string;
+  procedureType?: ProcedureType;
   title: string;
   shortTitle: string;
   policyArea: string;
@@ -131,10 +177,12 @@ export interface LegislativeProcedure {
   rapporteurs?: string;
   voteHeadline?: string;
   progressPercent?: number;
+  introducedDate?: string;
   lastUpdated?: string;
   affectedCountries: string[];
   currentStage: OlpStageKey;
   stages: OlpStage[];
+  events?: ProcedureEvent[];
   voteResult?: {
     date: string;
     totalFor: number;
@@ -172,6 +220,7 @@ export type WorkspaceTab = 'map' | 'institutions' | 'laws' | 'guide';
 
 export type DrawerSelection =
   | { kind: 'country'; iso3: string; name: string }
+  | { kind: 'scope'; label: string; scopeType: 'eu-wide' | 'region' }
   | { kind: 'institution'; id: InstitutionId }
   | { kind: 'legislation'; procedureId?: string }
   | null;

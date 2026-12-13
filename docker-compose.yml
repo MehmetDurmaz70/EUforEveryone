@@ -10,6 +10,9 @@ services:
       - PORT=4000
       - REFRESH_INTERVAL_MS=180000
       - WS_PULSE_INTERVAL_MS=8000
+      - DB_PATH=/app/data/euforcitizens.db
+    volumes:
+      - ./data:/app/data
     restart: unless-stopped
 
   grafana:

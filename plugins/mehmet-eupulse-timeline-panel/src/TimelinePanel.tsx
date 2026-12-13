@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { PanelProps } from '@grafana/data';
 import {
-  formatClockBadge,
+  formatDwTimeLabel,
   groupChronologicallyByDay,
   quickClientSummary,
   WireItem,
@@ -12,6 +12,9 @@ export interface TimelinePanelOptions {
   showAiSummaries: boolean;
 }
 
+const DW_FONT =
+  "'Noto Sans', 'Inter', 'Helvetica Neue', 'Segoe UI', Arial, -apple-system, BlinkMacSystemFont, sans-serif";
+
 const INST_COLOR: Record<string, string> = {
   commission: '#003399',
   parliament: '#6D28D9',
@@ -20,9 +23,9 @@ const INST_COLOR: Record<string, string> = {
 };
 
 const INST_LABEL: Record<string, string> = {
-  commission: 'Commission',
-  parliament: 'Parliament',
-  council: 'Council',
+  commission: 'COMMISSION',
+  parliament: 'PARLIAMENT',
+  council: 'COUNCIL',
   ecb: 'ECB',
 };
 
@@ -38,15 +41,15 @@ const CATEGORIES = [
   'Monetary Policy',
 ];
 
-const REGIONS = [
-  'All Regions',
-  'EU-27',
-  'Europe & Neighborhood',
-  'Africa',
-  'MENA',
-  'Asia-Pacific',
-  'Americas',
+const SCOPE_FILTERS = [
+  'All Scopes',
   'EU-Wide',
+  'Middle East',
+  'Black Sea',
+  'Africa',
+  'Western Balkans',
+  'Indo-Pacific',
+  'Americas',
 ];
 
 const YEAR_OPTIONS = ['Grafana Range', 'All (2021–2026)', '2026', '2025', '2024', '2023', '2022', '2021'];
@@ -72,10 +75,13 @@ function parseWireItems(frame: any): WireItem[] {
   const instNames = col('institutionName');
   const titles = col('title');
   const descs = col('description');
+  const fullTexts = col('fullText');
   const urls = col('url');
   const countries = col('countries');
   const countryNames = col('countryNames');
+  const geoScopes = col('geoScope');
   const regions = col('region');
+  const regionsList = col('regions');
   const policies = col('policyArea');
   const procRefs = col('procedureRef');
 
@@ -87,11 +93,16 @@ function parseWireItems(frame: any): WireItem[] {
       institutionName: String(instNames[i] || ''),
       title: String(titles[i] || ''),
       description: String(descs[i] || ''),
+      fullText: fullTexts[i] ? String(fullTexts[i]) : undefined,
       url: String(urls[i] || ''),
       publishedAt: Number(times[i] || Date.now()),
       countries: String(countries[i] || '').split(',').filter(Boolean),
       countryNames: String(countryNames[i] || '').split(',').map((s) => s.trim()).filter(Boolean),
+      geoScope: geoScopes[i] ? String(geoScopes[i]) : undefined,
       region: String(regions[i] || 'EU-Wide'),
+      regions: regionsList[i]
+        ? String(regionsList[i]).split(',').map((s) => s.trim()).filter(Boolean)
+        : [String(regions[i] || 'EU-Wide')],
       policyArea: String(policies[i] || 'Economy & Trade'),
       procedureRef: procRefs[i] ? String(procRefs[i]) : undefined,
     });
@@ -107,11 +118,14 @@ function parseArchiveBaseline(raw: any[]): WireItem[] {
     institutionName: String(item.institutionName || ''),
     title: String(item.title || ''),
     description: String(item.description || ''),
+    fullText: item.fullText ? String(item.fullText) : undefined,
     url: String(item.url || ''),
     publishedAt: new Date(item.publishedAt || Date.now()).getTime(),
     countries: Array.isArray(item.countries) ? item.countries : [],
     countryNames: Array.isArray(item.countryNames) ? item.countryNames : [],
+    geoScope: item.geoScope ? String(item.geoScope) : undefined,
     region: String(item.region || 'EU-Wide'),
+    regions: Array.isArray(item.regions) ? item.regions : [String(item.region || 'EU-Wide')],
     policyArea: String(item.policyArea || 'Economy & Trade'),
     procedureRef: item.procedureRef ? String(item.procedureRef) : undefined,
   }));
@@ -124,10 +138,11 @@ export const TimelinePanel: React.FC<PanelProps<TimelinePanelOptions>> = ({
   height,
 }) => {
   const [category, setCategory] = useState<string>('All');
-  const [region, setRegion] = useState<string>('All Regions');
+  const [scope, setScope] = useState<string>('All Scopes');
   const [yearScope, setYearScope] = useState<string>('Grafana Range');
   const [search, setSearch] = useState<string>('');
   const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [visibleLimit, setVisibleLimit] = useState<number>(36);
 
   const frame = data.series?.[0];
   const customMeta: any = frame?.meta?.custom || {};
@@ -158,126 +173,130 @@ export const TimelinePanel: React.FC<PanelProps<TimelinePanelOptions>> = ({
     const qNorm = normalizeSearch(search.trim());
     return scopedItems.filter((item) => {
       if (category !== 'All' && item.policyArea !== category) return false;
-      if (region !== 'All Regions' && item.region !== region) return false;
+      if (scope !== 'All Scopes') {
+        const sLow = scope.toLowerCase();
+        const itemRegs = [item.region, ...(item.regions || [])].map((r) => r.toLowerCase());
+        if (sLow === 'eu-wide') {
+          if (item.geoScope !== 'eu-wide' && !itemRegs.includes('eu-wide')) return false;
+        } else if (sLow === 'middle east') {
+          if (!itemRegs.some((r) => r.includes('middle east') || r === 'mena')) return false;
+        } else if (!itemRegs.some((r) => r.includes(sLow))) {
+          return false;
+        }
+      }
       if (qNorm) {
         const hay = normalizeSearch(
-          `${item.title} ${item.description} ${item.countryNames.join(' ')} ${item.countries.join(' ')} ${item.region} ${item.policyArea}`
+          `${item.title} ${item.description} ${item.fullText || ''} ${item.countryNames.join(' ')} ${item.region} ${(item.regions || []).join(' ')} ${item.policyArea}`
         );
-        return hay.includes(qNorm);
+        if (!hay.includes(qNorm)) return false;
       }
       return true;
     });
-  }, [scopedItems, category, region, search]);
+  }, [scopedItems, category, scope, search]);
 
-  const buckets = useMemo(() => groupChronologicallyByDay(filtered), [filtered]);
+  const visibleSlice = useMemo(() => filtered.slice(0, visibleLimit), [filtered, visibleLimit]);
+  const dayBuckets = useMemo(() => groupChronologicallyByDay(visibleSlice), [visibleSlice]);
+  const devLabel = options.developerName || 'Developed by Mehmet Durmaz — MIS 233';
 
   return (
     <div
       style={{
         width,
         height,
+        background: '#FFFFFF',
+        color: '#0F172A',
+        fontFamily: DW_FONT,
         display: 'flex',
         flexDirection: 'column',
-        background: '#F7F9FC',
-        color: '#0F172A',
+        borderRadius: 4,
         border: '1px solid #E2E8F0',
-        borderRadius: 6,
-        fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif',
         overflow: 'hidden',
       }}
     >
-      {/* Crisp White Editorial Toolbar */}
+      {/* DW-Inspired Top Bar (Crisp EU Blue Accent + In Focus Scopes) */}
       <div
         style={{
-          background: '#FFFFFF',
-          borderBottom: '1px solid #E2E8F0',
-          padding: '12px 18px',
+          padding: '10px 18px',
+          background: '#003399',
+          color: '#FFFFFF',
           display: 'flex',
-          flexDirection: 'column',
-          gap: 10,
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: 12,
+          flexWrap: 'wrap',
         }}
       >
-        {/* Row 1: EU Flag + Year Switcher + Region & Search */}
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-            <img
-              src="/public/plugins/mehmet-eupulse-timeline-panel/img/logos/eu_flag.svg"
-              alt="EU Flag"
-              width={24}
-              height={16}
-              style={{ borderRadius: 2 }}
-            />
-            <span style={{ fontSize: 13, fontWeight: 800, color: '#003399' }}>
-              EU Reports Archive
-            </span>
-
-            <div style={{ display: 'flex', alignItems: 'center', gap: 4, flexWrap: 'wrap', marginLeft: 4 }}>
-              {YEAR_OPTIONS.map((yr) => {
-                const active = yearScope === yr;
-                return (
-                  <button
-                    key={yr}
-                    type="button"
-                    onClick={() => setYearScope(yr)}
-                    style={{
-                      padding: '4px 9px',
-                      fontSize: 11,
-                      fontWeight: active ? 700 : 500,
-                      borderRadius: 5,
-                      cursor: 'pointer',
-                      border: active ? '1px solid #003399' : '1px solid #CBD5E1',
-                      background: active ? '#003399' : '#FFFFFF',
-                      color: active ? '#FFFFFF' : '#334155',
-                    }}
-                  >
-                    {yr}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <select
-              value={region}
-              onChange={(e) => setRegion(e.target.value)}
-              style={{
-                minWidth: 165,
-                fontSize: 12,
-                padding: '6px 9px',
-                borderRadius: 6,
-                background: '#FFFFFF',
-                border: '1px solid #CBD5E1',
-                color: '#0F172A',
-                cursor: 'pointer',
-              }}
-            >
-              {REGIONS.map((r) => (
-                <option key={r} value={r}>
-                  Region: {r}
-                </option>
-              ))}
-            </select>
-            <input
-              type="text"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search Türkiye, Africa, AI, ECB..."
-              style={{
-                width: 220,
-                fontSize: 12,
-                padding: '6px 10px',
-                borderRadius: 6,
-                background: '#F7F9FC',
-                border: '1px solid #CBD5E1',
-                color: '#0F172A',
-              }}
-            />
-          </div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+          <img
+            src="/public/plugins/mehmet-eupulse-timeline-panel/img/logos/eu_flag.svg"
+            alt="EU Flag"
+            width={24}
+            height={16}
+            style={{ borderRadius: 2 }}
+          />
+          <span style={{ fontSize: 13.5, fontWeight: 800, letterSpacing: '-0.01em' }}>
+            EU News &amp; Global Briefings
+          </span>
+          <span style={{ fontSize: 10, fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.08em', color: '#93C5FD', marginLeft: 4 }}>
+            In Focus
+          </span>
+          {SCOPE_FILTERS.map((sc) => {
+            const active = scope === sc;
+            return (
+              <button
+                key={sc}
+                type="button"
+                onClick={() => {
+                  setScope(sc);
+                  setVisibleLimit(36);
+                }}
+                style={{
+                  padding: '2px 8px',
+                  fontSize: 11.5,
+                  fontWeight: active ? 800 : 500,
+                  borderRadius: 3,
+                  border: 'none',
+                  cursor: 'pointer',
+                  background: active ? '#0098FF' : 'transparent',
+                  color: active ? '#FFFFFF' : '#E2E8F0',
+                }}
+              >
+                {sc}
+              </button>
+            );
+          })}
         </div>
 
-        {/* Row 2: Clean Category Pills with Live Counts */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+        <input
+          type="text"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder="Search headlines & full text (e.g. Türkiye, AI, Sudan)..."
+          style={{
+            width: 270,
+            padding: '5px 10px',
+            borderRadius: 3,
+            border: '1px solid rgba(255,255,255,0.35)',
+            background: 'rgba(255,255,255,0.12)',
+            color: '#FFFFFF',
+            fontSize: 11.5,
+            outline: 'none',
+          }}
+        />
+      </div>
+
+      {/* Sub-header: Policy Categories + Year Switcher */}
+      <div
+        style={{
+          padding: '8px 18px',
+          borderBottom: '1px solid #E2E8F0',
+          background: '#F8FAFC',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: 7,
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap' }}>
           {CATEGORIES.map((cat) => {
             const count = categoryCounts.get(cat) ?? 0;
             const active = category === cat;
@@ -287,221 +306,241 @@ export const TimelinePanel: React.FC<PanelProps<TimelinePanelOptions>> = ({
                 type="button"
                 onClick={() => setCategory(cat)}
                 style={{
-                  padding: '4px 10px',
-                  fontSize: 11.5,
-                  fontWeight: active ? 700 : 500,
-                  borderRadius: 5,
-                  border: active ? '1px solid #003399' : '1px solid #E2E8F0',
-                  background: active ? '#EFF4FB' : '#FFFFFF',
-                  color: active ? '#003399' : count > 0 ? '#334155' : '#94A3B8',
+                  padding: '3px 9px',
+                  borderRadius: 3,
+                  fontSize: 11,
+                  fontWeight: active ? 700 : 600,
                   cursor: 'pointer',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: 6,
+                  border: active ? '1px solid #003399' : '1px solid #E2E8F0',
+                  background: active ? '#003399' : '#FFFFFF',
+                  color: active ? '#FFFFFF' : count === 0 ? '#94A3B8' : '#334155',
                 }}
               >
-                <span>{cat}</span>
-                <span
-                  style={{
-                    fontSize: 10,
-                    fontFamily: 'monospace',
-                    fontWeight: 700,
-                    color: active ? '#003399' : '#64748B',
-                  }}
-                >
-                  {count}
-                </span>
+                {cat} ({count})
               </button>
             );
           })}
         </div>
-      </div>
 
-      {/* Breathable Scrollable Hour-by-Hour / Day-by-Day Editorial Grid */}
-      <div style={{ flex: 1, overflowY: 'auto', padding: '18px 20px', display: 'flex', flexDirection: 'column', gap: 22 }}>
-        {buckets.length === 0 ? (
-          <div style={{ fontSize: 13, color: '#64748B', padding: 28, textAlign: 'center' }}>
-            No EU bulletins match this filter.{' '}
-            <button
-              type="button"
-              onClick={() => {
-                setCategory('All');
-                setRegion('All Regions');
-                setYearScope('All (2021–2026)');
-                setSearch('');
-              }}
-              style={{
-                background: '#003399',
-                border: 'none',
-                borderRadius: 5,
-                color: '#FFFFFF',
-                padding: '5px 10px',
-                cursor: 'pointer',
-                fontWeight: 700,
-                marginLeft: 6,
-              }}
-            >
-              Reset Filters
-            </button>
-          </div>
-        ) : (
-          buckets.map((bucket) => (
-            <div key={bucket.key} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-              <div
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 4, flexWrap: 'wrap' }}>
+            <span style={{ fontSize: 10, fontWeight: 800, color: '#64748B', textTransform: 'uppercase', letterSpacing: '0.05em', marginRight: 2 }}>
+              Archive
+            </span>
+            {YEAR_OPTIONS.map((yr) => (
+              <button
+                key={yr}
+                type="button"
+                onClick={() => setYearScope(yr)}
                 style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  borderBottom: '1px solid #CBD5E1',
-                  paddingBottom: 6,
+                  padding: '2px 7px',
+                  borderRadius: 3,
+                  fontSize: 10.5,
+                  fontWeight: yearScope === yr ? 700 : 600,
+                  cursor: 'pointer',
+                  background: yearScope === yr ? '#EFF4FB' : '#FFFFFF',
+                  border: yearScope === yr ? '1px solid #003399' : '1px solid #E2E8F0',
+                  color: yearScope === yr ? '#003399' : '#475569',
                 }}
               >
-                <span style={{ fontSize: 15, fontWeight: 700, fontFamily: 'Georgia, serif', color: '#0F172A' }}>
-                  {bucket.label}
-                </span>
-                <span style={{ fontSize: 11, fontFamily: 'monospace', color: '#64748B' }}>
-                  {bucket.items.length} report{bucket.items.length > 1 ? 's' : ''}
-                </span>
-              </div>
+                {yr}
+              </button>
+            ))}
+          </div>
+          <span style={{ fontSize: 11, color: '#64748B', fontWeight: 600 }}>
+            Showing {visibleSlice.length} of {filtered.length} official EU bulletins
+          </span>
+        </div>
+      </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(290px, 1fr))', gap: 14 }}>
-                {bucket.items.map((item) => {
-                  const color = INST_COLOR[item.institution] || '#003399';
-                  const isOpen = expandedId === item.id;
-                  return (
-                    <div
-                      key={item.id}
+      {/* DW-Style 3-Column Typographic Editorial Grid Grouped by Date */}
+      <div
+        style={{
+          flex: 1,
+          overflowY: 'auto',
+          padding: '16px 20px 24px',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: 24,
+        }}
+      >
+        {dayBuckets.map((bucket) => (
+          <div key={bucket.key} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+            {/* Clean Section Date Heading */}
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'baseline',
+                justifyContent: 'space-between',
+                borderBottom: '2px solid #0F172A',
+                paddingBottom: 5,
+              }}
+            >
+              <span style={{ fontSize: 13, fontWeight: 800, color: '#0F172A', letterSpacing: '-0.01em' }}>
+                {bucket.label}
+              </span>
+              <span style={{ fontSize: 11, fontWeight: 600, color: '#64748B' }}>
+                {bucket.items.length} report{bucket.items.length === 1 ? '' : 's'}
+              </span>
+            </div>
+
+            {/* 3-Column DW News Grid — Clean Typographic Hierarchy, Zero Boxy Clutter */}
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(auto-fill, minmax(275px, 1fr))',
+                gap: '18px 24px',
+              }}
+            >
+              {bucket.items.map((item) => {
+                const instColor = INST_COLOR[item.institution] || '#003399';
+                const expanded = expandedId === item.id;
+                const summarySource = item.fullText && item.fullText.length > 100 ? item.fullText : item.description;
+                const summary = quickClientSummary(item.title, summarySource);
+                const scopeTag =
+                  item.countryNames.length > 0
+                    ? item.countryNames.slice(0, 2).join(', ')
+                    : item.geoScope === 'eu-wide'
+                    ? 'EU-Wide'
+                    : item.region;
+
+                return (
+                  <article
+                    key={item.id}
+                    style={{
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: 6,
+                      paddingBottom: 14,
+                      borderBottom: '1px solid #E2E8F0',
+                    }}
+                  >
+                    {/* DW Micro-Header: INSTITUTION | relative time | Scope */}
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', fontSize: 10.5, fontWeight: 700 }}>
+                      <span style={{ color: instColor, letterSpacing: '0.04em' }}>
+                        {INST_LABEL[item.institution] || item.institution.toUpperCase()}
+                      </span>
+                      <span style={{ color: '#CBD5E1' }}>|</span>
+                      <span style={{ color: '#64748B', fontWeight: 600 }}>
+                        {formatDwTimeLabel(item.publishedAt)}
+                      </span>
+                      <span style={{ color: '#CBD5E1' }}>|</span>
+                      <span style={{ color: '#334155', fontWeight: 600 }}>{scopeTag}</span>
+                    </div>
+
+                    {/* DW Bold Tight-Tracked Headline */}
+                    <a
+                      href={item.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
                       style={{
-                        background: '#FFFFFF',
-                        border: '1px solid #E2E8F0',
-                        borderTop: `3px solid ${color}`,
-                        borderRadius: 8,
-                        padding: '13px 14px',
-                        display: 'flex',
-                        flexDirection: 'column',
-                        justifyContent: 'space-between',
-                        gap: 10,
+                        fontSize: 15,
+                        fontWeight: 700,
+                        color: '#0F172A',
+                        textDecoration: 'none',
+                        lineHeight: 1.32,
+                        letterSpacing: '-0.02em',
                       }}
                     >
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
-                          <span
+                      {item.title}
+                    </a>
+
+                    {/* Concise Lead / Expandable Full-Text Brief */}
+                    {options.showAiSummaries !== false && (
+                      <p
+                        style={{
+                          margin: 0,
+                          fontSize: 12.5,
+                          color: '#475569',
+                          lineHeight: 1.5,
+                        }}
+                      >
+                        {expanded ? summarySource : summary}
+                      </p>
+                    )}
+
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 2 }}>
+                      <span style={{ fontSize: 10.5, color: '#64748B', fontWeight: 600 }}>
+                        {item.policyArea}
+                      </span>
+                      <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
+                        {summarySource.length > 220 && (
+                          <button
+                            type="button"
+                            onClick={() => setExpandedId(expanded ? null : item.id)}
                             style={{
-                              fontSize: 10.5,
-                              fontFamily: 'monospace',
+                              background: 'none',
+                              border: 'none',
+                              padding: 0,
+                              color: '#003399',
+                              fontSize: 11,
                               fontWeight: 700,
-                              padding: '2px 7px',
-                              borderRadius: 4,
-                              background: '#F1F5F9',
-                              color: '#334155',
+                              cursor: 'pointer',
                             }}
                           >
-                            {formatClockBadge(item.publishedAt)}
-                          </span>
-                          <span style={{ fontSize: 10.5, fontWeight: 700, color }}>
-                            {INST_LABEL[item.institution] || item.institution}
-                          </span>
-                        </div>
-
-                        <a
-                          href={item.url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          style={{
-                            fontSize: 13.5,
-                            fontWeight: 700,
-                            color: '#0F172A',
-                            textDecoration: 'none',
-                            lineHeight: 1.42,
-                          }}
-                        >
-                          {item.title}
-                        </a>
-
-                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5 }}>
-                          <span style={{ fontSize: 10, padding: '2px 7px', borderRadius: 4, background: '#EFF4FB', color: '#003399', fontWeight: 600 }}>
-                            {item.region}
-                          </span>
-                          {item.countryNames.slice(0, 3).map((cn) => (
-                            <span
-                              key={cn}
-                              style={{ fontSize: 10, padding: '2px 7px', borderRadius: 4, background: '#F8FAFC', border: '1px solid #E2E8F0', color: '#334155' }}
-                            >
-                              {cn}
-                            </span>
-                          ))}
-                        </div>
-
-                        {options.showAiSummaries !== false && isOpen && (
-                          <div
-                            style={{
-                              background: '#F7F9FC',
-                              borderLeft: '3px solid #003399',
-                              padding: '8px 10px',
-                              borderRadius: 4,
-                              fontSize: 12,
-                              color: '#334155',
-                              lineHeight: 1.5,
-                            }}
-                          >
-                            <strong style={{ color: '#003399', fontSize: 10, display: 'block', marginBottom: 2 }}>
-                              AI BRIEF
-                            </strong>
-                            {quickClientSummary(item.title, item.description)}
-                          </div>
+                            {expanded ? 'Less' : 'Read brief'}
+                          </button>
                         )}
-                      </div>
-
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingTop: 6, borderTop: '1px solid #F1F5F9' }}>
-                        <button
-                          type="button"
-                          onClick={() => setExpandedId(isOpen ? null : item.id)}
-                          style={{
-                            fontSize: 11,
-                            fontWeight: 700,
-                            background: 'none',
-                            border: 'none',
-                            color: '#003399',
-                            cursor: 'pointer',
-                            padding: 0,
-                          }}
-                        >
-                          {isOpen ? 'Hide AI Brief ▴' : 'Read AI Brief ▾'}
-                        </button>
                         <a
                           href={item.url}
                           target="_blank"
                           rel="noopener noreferrer"
-                          style={{ fontSize: 11, color: '#64748B', textDecoration: 'none', fontWeight: 500 }}
+                          style={{ fontSize: 11, fontWeight: 700, color: '#003399', textDecoration: 'none' }}
                         >
-                          Official Source ↗
+                          Source ↗
                         </a>
                       </div>
                     </div>
-                  );
-                })}
-              </div>
+                  </article>
+                );
+              })}
             </div>
-          ))
+          </div>
+        ))}
+
+        {filtered.length > visibleLimit && (
+          <div style={{ display: 'flex', justifyContent: 'center', paddingTop: 4 }}>
+            <button
+              type="button"
+              onClick={() => setVisibleLimit((n) => n + 36)}
+              style={{
+                padding: '8px 20px',
+                borderRadius: 4,
+                background: '#FFFFFF',
+                border: '1px solid #003399',
+                color: '#003399',
+                fontSize: 12,
+                fontWeight: 700,
+                cursor: 'pointer',
+              }}
+            >
+              Show more ({filtered.length - visibleLimit} remaining)
+            </button>
+          </div>
+        )}
+
+        {dayBuckets.length === 0 && (
+          <div style={{ textAlign: 'center', padding: 36, color: '#64748B', fontSize: 13 }}>
+            No bulletins match your filter. Switch Archive to <strong>All (2021–2026)</strong> or clear your search.
+          </div>
         )}
       </div>
 
-      {/* Footer */}
+      {/* Subtle Footer Attribution */}
       <div
         style={{
-          background: '#FFFFFF',
+          padding: '6px 18px',
           borderTop: '1px solid #E2E8F0',
-          padding: '7px 18px',
+          background: '#F8FAFC',
           display: 'flex',
           justifyContent: 'space-between',
-          fontSize: 11,
+          alignItems: 'center',
+          fontSize: 10.5,
           color: '#64748B',
         }}
       >
-        <span>
-          Showing <strong>{filtered.length}</strong> official EU reports ({yearScope})
-        </span>
-        <strong style={{ color: '#003399' }}>{options.developerName || 'Developed by Mehmet Durmaz'}</strong>
+        <span>Official EU Feeds · SQLite Persistent Archive · Full-Text Search</span>
+        <span style={{ fontWeight: 700, color: '#003399' }}>{devLabel}</span>
       </div>
     </div>
   );

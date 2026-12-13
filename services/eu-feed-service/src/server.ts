@@ -4,7 +4,7 @@ import http from 'http';
 import { WebSocket, WebSocketServer } from 'ws';
 import { fetchMepDetailedProfile } from './fetchers/epApiFetcher';
 import { EuFeedStore } from './services/feedStore';
-import { InstitutionId } from './types';
+import { GeoScope, InstitutionId } from './types';
 
 const PORT = Number(process.env.PORT || 4000);
 const REFRESH_MS = Number(process.env.REFRESH_INTERVAL_MS || 180_000);
@@ -24,6 +24,11 @@ function parseFilters(query: express.Request['query']) {
     : undefined;
   const policyArea = typeof query.policyArea === 'string' ? query.policyArea : undefined;
   const country = typeof query.country === 'string' ? query.country : undefined;
+  const geoScope =
+    query.geoScope === 'country' || query.geoScope === 'region' || query.geoScope === 'eu-wide'
+      ? (query.geoScope as GeoScope)
+      : undefined;
+  const region = typeof query.region === 'string' ? query.region : undefined;
   const fromMs = query.from ? Number(query.from) : undefined;
   const toMs = query.to ? Number(query.to) : undefined;
   const limit = query.limit ? Number(query.limit) : undefined;
@@ -31,6 +36,8 @@ function parseFilters(query: express.Request['query']) {
     institutions,
     policyArea,
     country,
+    geoScope,
+    region,
     fromMs: Number.isFinite(fromMs) ? fromMs : undefined,
     toMs: Number.isFinite(toMs) ? toMs : undefined,
     limit: Number.isFinite(limit) ? limit : undefined,
@@ -49,8 +56,28 @@ app.get('/api/health', (_req, res) => {
     procedureCount: snap.procedures.length,
     liveSources: liveCount,
     totalSources: snap.sourceHealth.length,
+    database: store.getDbStats(),
     sources: snap.sourceHealth,
   });
+});
+
+// Full-text synonym-aware SQLite search across headlines & scraped full bodies
+app.get('/api/search', (req, res) => {
+  const q = typeof req.query.q === 'string' ? req.query.q : '';
+  const limit = req.query.limit ? Number(req.query.limit) : 150;
+  const items = store.searchDocuments(q, Number.isFinite(limit) ? limit : 150);
+  res.json({ query: q, total: items.length, items });
+});
+
+// Import historical archive JSON directly into persistent SQLite database
+app.post('/api/admin/import', (req, res) => {
+  const rows = Array.isArray(req.body?.items) ? req.body.items : Array.isArray(req.body) ? req.body : [];
+  if (rows.length === 0) {
+    res.status(400).json({ error: 'Provide JSON array under items[]' });
+    return;
+  }
+  const imported = store.importHistoricalDocuments(rows);
+  res.json({ status: 'ok', imported, database: store.getDbStats() });
 });
 
 app.get('/api/snapshot', (req, res) => {
@@ -88,11 +115,19 @@ app.get('/api/meps', (req, res) => {
   res.json({ timestamp: snap.timestamp, total: meps.length, politicalGroups: snap.politicalGroups, meps });
 });
 
-// Live on-demand EP Open Data v2 MEP detail (real portrait + committee/delegation/role history for Client-Side AI Insight)
+// Live on-demand individual MEP intelligence (EP committees + HowTheyVote individual votes + EP speeches), cached in SQLite!
 app.get('/api/mep/:id/profile', async (req, res) => {
   const id = String(req.params.id || '').trim();
+  const cached = store.getCachedMepProfile(id);
+  if (cached) {
+    res.json(cached);
+    return;
+  }
   const member = store.findMepById(id);
   const profile = await fetchMepDetailedProfile(id, member);
+  if (profile.fetchedLive) {
+    store.saveMepProfile(profile);
+  }
   res.json(profile);
 });
 
@@ -186,6 +221,10 @@ store.on('snapshot', (snapshot) => {
 });
 
 async function bootstrap(): Promise<void> {
+  await store.init();
+  const dbInit = store.getDbStats();
+  console.log(`[eu-feed-service] SQLite DB ready at ${dbInit.dbPath} (${dbInit.documentsCount} docs, ${dbInit.proceduresCount} laws persisted)`);
+
   server.listen(PORT, () => {
     console.log(`[eu-feed-service] REST + WebSocket server running on http://0.0.0.0:${PORT}`);
     console.log(`[eu-feed-service] WebSocket endpoint: ws://0.0.0.0:${PORT}/ws`);
@@ -193,7 +232,8 @@ async function bootstrap(): Promise<void> {
 
   await store.refreshAll();
   const snap = store.getSnapshot();
-  console.log(`[eu-feed-service] Loaded ${snap.news.length} news (2021-2026), ${snap.meps.length} MEPs, ${snap.procedures.length} laws/votes.`);
+  const dbAfter = store.getDbStats();
+  console.log(`[eu-feed-service] Loaded ${snap.news.length} news (${dbAfter.fullTextDocumentsCount} full-text), ${snap.meps.length} MEPs, ${snap.procedures.length} laws/votes.`);
   for (const h of snap.sourceHealth) {
     console.log(`  - ${h.source}: ${h.status.toUpperCase()} (${h.itemCount} items)${h.error ? ` [${h.error}]` : ''}`);
   }

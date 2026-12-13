@@ -8,6 +8,7 @@ export const FALLBACK_PROCEDURES: LegislativeProcedure[] = [
   {
     id: 'proc-ai-act',
     reference: '2021/0106(COD)',
+    procedureType: 'COD',
     shortTitle: 'EU Artificial Intelligence Act',
     title: 'Regulation laying down harmonised rules on artificial intelligence (Artificial Intelligence Act)',
     policyArea: 'Digital & AI',
@@ -20,10 +21,22 @@ export const FALLBACK_PROCEDURES: LegislativeProcedure[] = [
     rapporteurs: 'Brando Benifei (S&D, Italy) & Dragoș Tudorache (Renew, Romania)',
     voteHeadline: 'Adopted 523 For · 46 Against · 49 Abstain — Backed by EPP, S&D, Renew, Greens; opposed mainly by PfE (21 No) & ECR (11 No).',
     progressPercent: 100,
-    lastUpdated: daysAgoIso(45),
+    introducedDate: '2021-04-21T09:00:00.000Z',
+    lastUpdated: '2024-07-12T10:00:00.000Z',
     affectedCountries: ['DEU', 'FRA', 'NLD', 'IRL', 'USA', 'CHN'],
     currentStage: 'adopted',
     officialUrl: 'https://oeil.secure.europarl.europa.eu/oeil/popups/ficheprocedure.do?reference=2021/0106(COD)',
+    events: [
+      { date: '2021-04-21', institution: 'commission', stage: 'PROPOSAL', label: 'Commission Draft Proposal', detail: 'Published COM(2021)0206 introducing the 4-tier AI risk pyramid.', status: 'completed' },
+      { date: '2022-02-17', institution: 'parliament', stage: 'REFERRAL', label: 'Joint Committee Assignment (Rule 58)', detail: 'Assigned jointly to IMCO (Internal Market) and LIBE (Civil Liberties) after competence dispute.', status: 'completed' },
+      { date: '2022-12-06', institution: 'council', stage: 'COUNCIL', label: 'Council General Approach', detail: 'EU telecommunications ministers agreed on member-state negotiating mandate.', status: 'completed' },
+      { date: '2023-05-11', institution: 'parliament', stage: 'COMMITTEE', label: 'IMCO/LIBE Committee Re-Draft (Generative AI Added)', detail: 'Following ChatGPT launch, committees reopened text to add Foundation Model & GPAI rules.', status: 'completed', isLoopBack: true },
+      { date: '2023-06-14', institution: 'parliament', stage: 'PLENARY', label: 'EP Plenary Negotiating Mandate', detail: 'Parliament approved its negotiating mandate (499 For) to enter inter-institutional trilogues.', status: 'completed' },
+      { date: '2023-12-08', institution: 'joint', stage: 'TRILOGUE', label: '5th Trilogue Marathon (36-Hour Deal)', detail: 'After France/Germany/Italy pushed back on GPAI obligations, negotiators reached political compromise.', status: 'completed', isLoopBack: true },
+      { date: '2024-03-13', institution: 'parliament', stage: 'PLENARY_FINAL', label: 'EP Plenary Final Vote (523 For · 46 Against)', detail: 'Adopted overwhelmingly in Strasbourg Plenary.', status: 'completed' },
+      { date: '2024-05-21', institution: 'council', stage: 'COUNCIL_FINAL', label: 'Council Final Sign-Off', detail: 'Unanimously adopted by all 27 EU member states.', status: 'completed' },
+      { date: '2024-07-12', institution: 'joint', stage: 'ADOPTED', label: 'Published in Official Journal — Regulation (EU) 2024/1689', detail: 'Entered into force with phased obligations through 2025–2027.', status: 'completed' },
+    ],
     stages: [
       { key: 'commission_proposal', label: 'Commission Proposal', institution: 'commission', date: '2021-04-21', status: 'completed', note: 'European Commission published COM(2021)0206 proposing risk tiers for AI.' },
       { key: 'ep_committee', label: 'EP Joint Committees (IMCO/LIBE)', institution: 'parliament', date: '2023-05-11', status: 'completed', note: 'IMCO and LIBE added foundation model rules and biometric surveillance bans.' },
@@ -53,6 +66,7 @@ export const FALLBACK_PROCEDURES: LegislativeProcedure[] = [
   {
     id: 'proc-cbam',
     reference: '2021/0214(COD)',
+    procedureType: 'COD',
     shortTitle: 'Carbon Border Adjustment Mechanism (CBAM)',
     title: 'Establishing a Carbon Border Adjustment Mechanism for carbon-intensive imports',
     policyArea: 'Climate & Energy',
@@ -65,10 +79,22 @@ export const FALLBACK_PROCEDURES: LegislativeProcedure[] = [
     rapporteurs: 'Mohammed Chahim (S&D, Netherlands)',
     voteHeadline: 'Adopted 487 For · 81 Against · 75 Abstain — Backed by EPP, S&D, Renew, Greens; opposed by PfE (31 No) & ECR (28 No).',
     progressPercent: 100,
-    lastUpdated: daysAgoIso(20),
+    introducedDate: '2021-07-14T09:00:00.000Z',
+    lastUpdated: '2026-01-01T00:00:00.000Z',
     affectedCountries: ['TUR', 'CHN', 'IND', 'ZAF', 'DEU', 'NLD', 'POL', 'USA'],
     currentStage: 'adopted',
     officialUrl: 'https://oeil.secure.europarl.europa.eu/oeil/popups/ficheprocedure.do?reference=2021/0214(COD)',
+    events: [
+      { date: '2021-07-14', institution: 'commission', stage: 'PROPOSAL', label: 'Commission Proposal (Fit for 55)', detail: 'Proposed carbon border tariff on cement, iron, steel, aluminium, fertilisers & electricity.', status: 'completed' },
+      { date: '2022-03-15', institution: 'council', stage: 'COUNCIL', label: 'ECOFIN Council General Approach', detail: 'Finance ministers backed a centralised EU CBAM registry.', status: 'completed' },
+      { date: '2022-05-17', institution: 'parliament', stage: 'COMMITTEE', label: 'ENVI Committee Report Adopted', detail: 'Expanded scope to hydrogen and indirect emissions with faster free-allowance phaseout.', status: 'completed' },
+      { date: '2022-06-08', institution: 'parliament', stage: 'LOOP_BACK', label: 'Referred Back to ENVI Committee After Plenary Split', detail: 'Plenary rejected an ETS free-allowance amendment and sent CBAM + ETS back to ENVI for redrafting.', status: 'completed', isLoopBack: true },
+      { date: '2022-06-22', institution: 'parliament', stage: 'PLENARY', label: 'EP Plenary Revised Mandate Adopted', detail: 'Compromise between EPP, S&D and Renew passed Plenary, unlocking trilogues.', status: 'completed' },
+      { date: '2022-12-13', institution: 'joint', stage: 'TRILOGUE', label: 'Provisional Trilogue Agreement', detail: 'Parliament and Council agreed transitional reporting (2023–2025) and definitive financial phase (2026).', status: 'completed' },
+      { date: '2023-04-18', institution: 'parliament', stage: 'PLENARY_FINAL', label: 'EP Plenary Final Vote (487 For · 81 Against)', detail: 'Formal approval by European Parliament.', status: 'completed' },
+      { date: '2023-04-25', institution: 'council', stage: 'COUNCIL_FINAL', label: 'Council QMV Adoption', detail: 'Adopted by Qualified Majority Voting in Council.', status: 'completed' },
+      { date: '2026-01-01', institution: 'joint', stage: 'ADOPTED', label: 'Definitive Financial Phase Active', detail: 'Full CBAM certificate pricing entered into force at EU borders.', status: 'completed' },
+    ],
     stages: [
       { key: 'commission_proposal', label: 'Commission Proposal', institution: 'commission', date: '2021-07-14', status: 'completed', note: 'Proposed under Fit for 55 package to equalize carbon cost on imports.' },
       { key: 'ep_committee', label: 'ENVI Committee Report', institution: 'parliament', date: '2022-05-17', status: 'completed', note: 'Parliament ENVI committee expanded scope to hydrogen and indirect emissions.' },
@@ -110,10 +136,21 @@ export const FALLBACK_PROCEDURES: LegislativeProcedure[] = [
     rapporteurs: 'Raphaël Glucksmann (S&D, France) & François-Xavier Bellamy (EPP, France)',
     voteHeadline: 'Passed 438 For · 159 Against · 54 Abstain — Backed by EPP, S&D, Renew, ECR; rejected by PfE (69 No), The Left (41 No), ESN (23 No).',
     progressPercent: 83,
+    procedureType: 'COD',
+    introducedDate: '2024-03-05T09:00:00.000Z',
     lastUpdated: daysAgoIso(12),
     affectedCountries: ['UKR', 'FRA', 'DEU', 'POL', 'ITA', 'SWE', 'EST'],
     currentStage: 'trilogue_2nd',
     officialUrl: 'https://oeil.secure.europarl.europa.eu/oeil/popups/ficheprocedure.do?reference=2024/0061(COD)',
+    events: [
+      { date: '2024-03-05', institution: 'commission', stage: 'PROPOSAL', label: 'Commission EDIP Proposal (€1.5B)', detail: 'Launched alongside the European Defence Industrial Strategy.', status: 'completed' },
+      { date: '2024-10-15', institution: 'parliament', stage: 'REFERRAL', label: 'Joint SEDE + ITRE Committee Referral', detail: 'Assigned jointly to Security & Defence and Industry committees.', status: 'completed' },
+      { date: '2025-04-24', institution: 'parliament', stage: 'COMMITTEE', label: 'Joint Committee Report Adopted', detail: 'Amended EU-origin component threshold and added Ukraine Support Instrument.', status: 'completed' },
+      { date: '2025-06-11', institution: 'parliament', stage: 'PLENARY', label: 'EP Plenary Mandate (438 For · 159 Against)', detail: 'Pro-defence majority backed joint procurement mandate.', status: 'completed' },
+      { date: '2025-06-19', institution: 'council', stage: 'COUNCIL', label: 'Council General Approach', detail: 'Member states split over 65% vs 70% EU-origin rule before agreeing compromise.', status: 'completed' },
+      { date: '2025-11-18', institution: 'joint', stage: 'TRILOGUE', label: 'Active Trilogue Rounds (Ongoing)', detail: 'Reconciling third-country defence partner eligibility between Parliament and Council.', status: 'current', isLoopBack: true },
+      { institution: 'joint', stage: 'ADOPTED', label: 'Pending Final Formal Sign-Off', detail: 'Awaiting final plenary & Council confirmation after trilogue deal.', status: 'upcoming' },
+    ],
     stages: [
       { key: 'commission_proposal', label: 'Commission Proposal', institution: 'commission', date: '2024-03-05', status: 'completed', note: 'Proposed alongside the first European Defence Industrial Strategy (EDIS).' },
       { key: 'ep_committee', label: 'SEDE / ITRE Joint Committees', institution: 'parliament', date: '2025-04-24', status: 'completed', note: 'Amended EU-origin component threshold and Ukraine Support Instrument.' },
@@ -156,10 +193,21 @@ export const FALLBACK_PROCEDURES: LegislativeProcedure[] = [
     rapporteurs: 'Fernando Navarrete Rojas (EPP, Spain)',
     voteHeadline: 'Passed 392 For · 218 Against · 61 Abstain — Backed by EPP, S&D, Renew, Greens; rejected by PfE (80 No), ECR (59 No), ESN (24 No).',
     progressPercent: 67,
+    procedureType: 'COD',
+    introducedDate: '2023-06-28T09:00:00.000Z',
     lastUpdated: daysAgoIso(30),
     affectedCountries: ['DEU', 'FRA', 'NLD', 'ITA', 'ESP', 'AUT', 'BEL'],
     currentStage: 'council_position',
     officialUrl: 'https://oeil.secure.europarl.europa.eu/oeil/popups/ficheprocedure.do?reference=2023/0212(COD)',
+    events: [
+      { date: '2023-06-28', institution: 'commission', stage: 'PROPOSAL', label: 'Commission Single Currency Package', detail: 'Proposed legal framework for a retail Digital Euro alongside cash.', status: 'completed' },
+      { date: '2023-10-31', institution: 'ecb', stage: 'OPINION', label: 'ECB Formal Opinion & Preparation Phase', detail: 'ECB backed offline privacy and legal tender status.', status: 'completed' },
+      { date: '2024-09-12', institution: 'parliament', stage: 'LOOP_BACK', label: 'New Rapporteur Appointed (10th Term Reset)', detail: 'Dossier carried over after June 2024 EU elections; ECON reopened draft report.', status: 'completed', isLoopBack: true },
+      { date: '2025-03-19', institution: 'parliament', stage: 'COMMITTEE', label: 'ECON Committee Report', detail: 'Added strict offline cash-like privacy guarantees and holding caps.', status: 'completed' },
+      { date: '2025-09-16', institution: 'parliament', stage: 'PLENARY', label: 'EP Plenary Position (392 For · 218 Against)', detail: 'Adopted Parliament negotiating position.', status: 'completed' },
+      { date: '2026-03-12', institution: 'council', stage: 'COUNCIL', label: 'ECOFIN Council Negotiation (Current)', detail: 'Eurozone finance ministers calibrating holding limits with ECB.', status: 'current' },
+      { institution: 'joint', stage: 'TRILOGUE', label: 'Upcoming: Trilogue & ECB Issuance Decision', detail: 'ECB Governing Council only decides on issuance after EU law enters into force.', status: 'upcoming' },
+    ],
     stages: [
       { key: 'commission_proposal', label: 'Commission Proposal', institution: 'commission', date: '2023-06-28', status: 'completed', note: 'Single Currency Package submitted by European Commission; ECB formal opinion issued.' },
       { key: 'ep_committee', label: 'ECON Committee Deliberation', institution: 'parliament', date: '2025-03-19', status: 'completed', note: 'ECON scrutinized privacy safeguards, holding caps, and offline payment resilience.' },
@@ -202,10 +250,18 @@ export const FALLBACK_PROCEDURES: LegislativeProcedure[] = [
     rapporteurs: 'Jörgen Warborn (EPP, Sweden)',
     voteHeadline: 'Passed 374 For · 268 Against · 37 Abstain — Right-centre coalition (EPP + ECR + PfE + Renew) outvoted S&D (121 No), Greens (51 No), The Left (44 No).',
     progressPercent: 50,
+    procedureType: 'COD',
+    introducedDate: '2025-02-26T09:00:00.000Z',
     lastUpdated: daysAgoIso(18),
     affectedCountries: ['DEU', 'FRA', 'NLD', 'ITA', 'ESP', 'POL', 'SWE'],
     currentStage: 'ep_plenary_1st',
     officialUrl: 'https://oeil.secure.europarl.europa.eu/oeil/popups/ficheprocedure.do?reference=2025/0045(COD)',
+    events: [
+      { date: '2025-02-26', institution: 'commission', stage: 'PROPOSAL', label: 'Commission Omnibus Simplification Proposal', detail: 'Launched under the Competitiveness Compass & Clean Industrial Deal.', status: 'completed' },
+      { date: '2025-10-14', institution: 'parliament', stage: 'COMMITTEE', label: 'JURI / ECON / ITRE Joint Scrutiny', detail: 'Contentious amendments splitting EPP/ECR deregulation push vs S&D/Greens safeguards.', status: 'completed' },
+      { date: '2026-04-08', institution: 'parliament', stage: 'PLENARY', label: 'EP Plenary 1st Reading (374 For · 268 Against)', detail: 'Right-centre coalition passed simplification amendments in Strasbourg.', status: 'current' },
+      { institution: 'council', stage: 'COUNCIL', label: 'Upcoming: Competitiveness Council Mandate', detail: 'Member states negotiating final compromise prior to trilogues.', status: 'upcoming' },
+    ],
     stages: [
       { key: 'commission_proposal', label: 'Commission Proposal', institution: 'commission', date: '2025-02-26', status: 'completed', note: 'Launched under the Competitiveness Compass & Clean Industrial Deal.' },
       { key: 'ep_committee', label: 'JURI / ECON / ITRE Committees', institution: 'parliament', date: '2025-10-14', status: 'completed', note: 'Intense debate between EPP/ECR deregulation push and S&D/Greens green safeguards.' },
@@ -248,10 +304,17 @@ export const FALLBACK_PROCEDURES: LegislativeProcedure[] = [
     rapporteurs: 'Nacho Sánchez Amor (S&D, Spain) & David McAllister (EPP, Germany)',
     voteHeadline: 'Pending first Plenary roll-call vote — currently under amendment debate inside AFET & BUDG committees.',
     progressPercent: 33,
+    procedureType: 'COD',
+    introducedDate: '2025-05-14T09:00:00.000Z',
     lastUpdated: daysAgoIso(25),
     affectedCountries: ['TUR', 'UKR', 'MDA', 'SRB', 'ALB', 'MNE', 'GEO'],
     currentStage: 'ep_committee',
     officialUrl: 'https://oeil.secure.europarl.europa.eu/oeil/popups/ficheprocedure.do?reference=2024/0198(COD)',
+    events: [
+      { date: '2025-05-14', institution: 'commission', stage: 'PROPOSAL', label: 'Commission Reform & Growth Proposal', detail: 'Proposed by DG ENEST to link Single Market access to governance benchmarks.', status: 'completed' },
+      { date: '2026-02-20', institution: 'parliament', stage: 'COMMITTEE', label: 'AFET & BUDG Committee Scrutiny (Current)', detail: 'Rapporteurs reviewing democratic conditionality and customs union pillars.', status: 'current' },
+      { institution: 'parliament', stage: 'PLENARY', label: 'Upcoming: EP Plenary 1st Reading & Council Consensus', detail: 'Plenary vote scheduled after committee report adoption.', status: 'upcoming' },
+    ],
     stages: [
       { key: 'commission_proposal', label: 'Commission Proposal', institution: 'commission', date: '2025-05-14', status: 'completed', note: 'Proposed by DG ENEST to accelerate gradual integration into EU Single Market.' },
       { key: 'ep_committee', label: 'AFET / BUDG Joint Committees', institution: 'parliament', date: '2026-02-20', status: 'current', note: 'AFET rapporteurs reviewing democratic conditionality and customs union benchmarks.' },
@@ -265,7 +328,7 @@ export const FALLBACK_PROCEDURES: LegislativeProcedure[] = [
 
 // Rich multi-region global EU archive spanning 2 hours ago to 330 days ago
 // Ensures Grafana time picker (Last 6h / 24h / 7d / 30d / 90d / 1 year) reveals authentic global EU activity across Africa, MENA, Asia, Americas, and Europe!
-export const GLOBAL_ARCHIVE_NEWS: EuNewsItem[] = [
+const RAW_GLOBAL_ARCHIVE_NEWS: Array<Omit<EuNewsItem, 'geoScope' | 'regions'>> = [
   // Recent (< 6 hours) — Global + Europe
   {
     id: 'arc-af-recent-1',
@@ -749,6 +812,13 @@ export const GLOBAL_ARCHIVE_NEWS: EuNewsItem[] = [
     isLiveFetched: false,
   },
 ];
+
+export const GLOBAL_ARCHIVE_NEWS: EuNewsItem[] = RAW_GLOBAL_ARCHIVE_NEWS.map((item) => {
+  const geoScope: EuNewsItem['geoScope'] =
+    item.countries.length > 0 ? 'country' : item.region === 'EU-Wide' || item.region === 'EU-27' ? 'eu-wide' : 'region';
+  const regions = Array.from(new Set([item.region, geoScope === 'eu-wide' ? 'EU-Wide' : item.region]));
+  return { ...item, geoScope, regions };
+});
 
 const EU_MEMBER_WEIGHTS: Array<{ iso3: string; name: string; weight: number }> = [
   { iso3: 'DEU', name: 'Germany', weight: 96 },

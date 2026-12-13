@@ -50,7 +50,7 @@ export const EuCitizenGuide: React.FC<Props> = ({
               EU 101 · Citizen Guide
             </span>
           </div>
-          <h2 style={{ margin: '8px 0 8px', fontSize: 23, fontFamily: 'Georgia, serif', color: '#0F172A' }}>
+          <h2 style={{ margin: '8px 0 8px', fontSize: 23, fontWeight: 800, letterSpacing: '-0.02em', color: '#0F172A' }}>
             New to the European Union? How it works in 60 seconds.
           </h2>
           <p style={{ margin: 0, fontSize: 13.5, color: '#334155', lineHeight: 1.6 }}>
