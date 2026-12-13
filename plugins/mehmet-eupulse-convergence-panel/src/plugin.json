@@ -1,0 +1,23 @@
+{
+  "$schema": "https://raw.githubusercontent.com/grafana/grafana/main/docs/sources/developers/plugins/plugin.schema.json",
+  "type": "panel",
+  "name": "EU Institutional Convergence Matrix",
+  "id": "mehmet-eupulse-convergence-panel",
+  "info": {
+    "description": "Companion panel visualizing 4x4 EU institutional semantic convergence (TF-IDF Cosine Similarity), TextRank vs TF-IDF client-side AI benchmark, and live source health.",
+    "author": {
+      "name": "Mehmet Durmaz"
+    },
+    "keywords": ["eu", "ai", "convergence", "nlp", "mis233"],
+    "logos": {
+      "small": "img/logo.svg",
+      "large": "img/logo.svg"
+    },
+    "version": "1.0.0",
+    "updated": "2026-12-13"
+  },
+  "dependencies": {
+    "grafanaDependency": ">=10.0.0",
+    "plugins": []
+  }
+}
