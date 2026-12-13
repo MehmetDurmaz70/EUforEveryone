@@ -294,7 +294,13 @@ export class EuSqliteStore {
       const row = stmt.getAsObject() as { cached_at: number; payload_json: string };
       if (Date.now() - Number(row.cached_at) < maxAgeMs) {
         try {
-          result = JSON.parse(row.payload_json) as MepDetailedProfile;
+          const parsed = JSON.parse(row.payload_json) as MepDetailedProfile;
+          // Auto-refresh older cached profiles that lacked decoded committee names
+          if (parsed.committeeRoles > 0 && (!parsed.committees || parsed.committees.length === 0)) {
+            result = null;
+          } else {
+            result = parsed;
+          }
         } catch {}
       }
     }

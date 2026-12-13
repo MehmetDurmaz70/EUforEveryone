@@ -27,11 +27,41 @@ export const EP_COMMITTEE_NAMES: Record<string, string> = {
   EUDS: 'European Democracy Shield',
 };
 
+// Official 10th-Term (2024-2029) EP Open Data v2 corporate-body org IDs
+export const EP_ORG_ID_TO_CODE: Record<string, string> = {
+  '6562': 'AFET',
+  '6563': 'DEVE',
+  '6564': 'INTA',
+  '6565': 'DROI',
+  '6566': 'SEDE',
+  '6567': 'BUDG',
+  '6568': 'CONT',
+  '6570': 'ECON',
+  '6571': 'FISC',
+  '6572': 'EMPL',
+  '6573': 'ENVI',
+  '6574': 'SANT',
+  '6576': 'ITRE',
+  '6579': 'IMCO',
+  '6580': 'TRAN',
+  '6581': 'REGI',
+  '6582': 'AGRI',
+  '6583': 'PECH',
+  '6584': 'CULT',
+  '6585': 'JURI',
+  '6586': 'LIBE',
+  '6587': 'AFCO',
+  '6588': 'FEMM',
+  '6591': 'PETI',
+  '6622': 'D-TR',
+};
+
 export function decodeCommitteeCode(raw: string): { code: string; name: string } | null {
   const token = (raw || '').split('/').pop()?.toUpperCase().trim() || '';
   if (!token) return null;
-  if (EP_COMMITTEE_NAMES[token]) {
-    return { code: token, name: EP_COMMITTEE_NAMES[token] };
+  const resolved = EP_ORG_ID_TO_CODE[token] || token;
+  if (EP_COMMITTEE_NAMES[resolved]) {
+    return { code: resolved, name: EP_COMMITTEE_NAMES[resolved] };
   }
   return null;
 }
