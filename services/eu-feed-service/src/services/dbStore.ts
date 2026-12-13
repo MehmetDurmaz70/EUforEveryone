@@ -62,8 +62,8 @@ export class EuSqliteStore {
 
     this.db.run(`
       CREATE TABLE IF NOT EXISTS documents (
-        id TEXT PRIMARY KEY,
-        title_key TEXT UNIQUE,
+        title_key TEXT PRIMARY KEY,
+        id TEXT NOT NULL,
         institution TEXT NOT NULL,
         published_at TEXT NOT NULL,
         geo_scope TEXT NOT NULL,
@@ -130,7 +130,7 @@ export class EuSqliteStore {
     existingStmt.free();
 
     const stmt = this.db.prepare(`
-      INSERT INTO documents (id, title_key, institution, published_at, geo_scope, region, policy_area, has_full_text, search_blob, payload_json, updated_at)
+      INSERT INTO documents (title_key, id, institution, published_at, geo_scope, region, policy_area, has_full_text, search_blob, payload_json, updated_at)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT(title_key) DO UPDATE SET
         institution = excluded.institution,
@@ -169,8 +169,8 @@ export class EuSqliteStore {
         );
 
         stmt.run([
-          merged.id,
           titleKey,
+          merged.id,
           merged.institution,
           merged.publishedAt,
           merged.geoScope || 'eu-wide',
@@ -184,7 +184,8 @@ export class EuSqliteStore {
         upserted++;
       }
       this.db.run('COMMIT');
-    } catch {
+    } catch (err) {
+      console.error('[dbStore] upsertDocuments rollback:', err);
       this.db.run('ROLLBACK');
     } finally {
       stmt.free();
