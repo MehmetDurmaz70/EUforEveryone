@@ -109,6 +109,21 @@ export const EuPulseMapPanel: React.FC<Props> = ({ options, data, width, height,
   useEffect(() => {
     const saved: Array<{ el: HTMLElement; overflowY: string; height: string; minHeight: string; maxHeight: string }> = [];
 
+    // Inject global stylesheet while EUforEveryone is mounted so Grafana's #page-scrollbar / html / body NEVER render an outer scrollbar
+    const styleEl = document.createElement('style');
+    styleEl.id = 'euforeveryone-viewport-lock';
+    styleEl.textContent = `
+      html, body, #reactRoot, .grafana-app, .main-view, main, #page-scrollbar, .scrollbar-view {
+        overflow-y: hidden !important;
+        overflow-x: hidden !important;
+      }
+      .react-grid-layout {
+        margin-bottom: 0 !important;
+        padding-bottom: 0 !important;
+      }
+    `;
+    document.head.appendChild(styleEl);
+
     const fitToViewport = () => {
       const node = rootRef.current;
       if (!node) return;
@@ -116,20 +131,22 @@ export const EuPulseMapPanel: React.FC<Props> = ({ options, data, width, height,
       const avail = Math.max(420, Math.floor(window.innerHeight - top - 8));
       setViewportHeight(avail);
 
-      // Resize Grafana panel wrapper + lock outer dashboard scrollbar so zero outer vertical scrollbar ever appears
+      // Walk ALL ancestors all the way to <html> (no depth cap!)
       let el: HTMLElement | null = node.parentElement;
-      let depth = 0;
-      while (el && depth < 14) {
+      while (el) {
         const cls = typeof el.className === 'string' ? el.className : '';
         const isGridItem = cls.includes('react-grid-item');
         const isGridLayout = cls.includes('react-grid-layout');
+        const computedOy = getComputedStyle(el).overflowY;
         const isScrollWrap =
+          el.id === 'page-scrollbar' ||
           cls.includes('scrollbar-view') ||
+          cls.includes('main-view') ||
           el.tagName === 'MAIN' ||
           el.tagName === 'BODY' ||
           el.tagName === 'HTML' ||
-          getComputedStyle(el).overflowY === 'auto' ||
-          getComputedStyle(el).overflowY === 'scroll';
+          computedOy === 'auto' ||
+          computedOy === 'scroll';
 
         if (isGridItem || isGridLayout || isScrollWrap) {
           if (!saved.some((s) => s.el === el)) {
@@ -142,28 +159,30 @@ export const EuPulseMapPanel: React.FC<Props> = ({ options, data, width, height,
             });
           }
           if (isGridItem || isGridLayout) {
-            el.style.height = `${avail}px`;
-            el.style.minHeight = `${avail}px`;
-            el.style.maxHeight = `${avail}px`;
+            el.style.setProperty('height', `${avail}px`, 'important');
+            el.style.setProperty('min-height', `${avail}px`, 'important');
+            el.style.setProperty('max-height', `${avail}px`, 'important');
           }
           if (isScrollWrap) {
-            el.style.overflowY = 'hidden';
+            el.style.setProperty('overflow-y', 'hidden', 'important');
           }
         }
         el = el.parentElement;
-        depth++;
       }
     };
 
     fitToViewport();
-    const t1 = window.setTimeout(fitToViewport, 150);
-    const t2 = window.setTimeout(fitToViewport, 600);
+    const t1 = window.setTimeout(fitToViewport, 120);
+    const t2 = window.setTimeout(fitToViewport, 450);
+    const t3 = window.setTimeout(fitToViewport, 1200);
     window.addEventListener('resize', fitToViewport);
 
     return () => {
       window.clearTimeout(t1);
       window.clearTimeout(t2);
+      window.clearTimeout(t3);
       window.removeEventListener('resize', fitToViewport);
+      if (styleEl.parentNode) styleEl.parentNode.removeChild(styleEl);
       for (const s of saved) {
         s.el.style.overflowY = s.overflowY;
         s.el.style.height = s.height;
