@@ -1,0 +1,25 @@
+{
+  "$schema": "https://raw.githubusercontent.com/grafana/grafana/main/docs/sources/developers/plugins/plugin.schema.json",
+  "type": "datasource",
+  "name": "EU Pulse Live Data",
+  "id": "mehmet-eupulse-datasource",
+  "metrics": true,
+  "backend": false,
+  "info": {
+    "description": "Streams real-time European Union multi-institution RSS, EP Open Data v2 (MEPs & Procedures), and HowTheyVote.eu roll-call votes via REST and WebSocket.",
+    "author": {
+      "name": "Mehmet Durmaz"
+    },
+    "keywords": ["eu", "european-union", "websocket", "rss", "open-data", "mis233"],
+    "logos": {
+      "small": "img/logo.svg",
+      "large": "img/logo.svg"
+    },
+    "version": "1.0.0",
+    "updated": "2026-12-13"
+  },
+  "dependencies": {
+    "grafanaDependency": ">=10.0.0",
+    "plugins": []
+  }
+}
