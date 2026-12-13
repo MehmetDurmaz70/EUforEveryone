@@ -6,9 +6,13 @@ export type PolicyArea =
   | 'Economy & Trade'
   | 'Foreign Policy & Security'
   | 'Climate & Energy'
+  | 'Agriculture & Food'
+  | 'Migration & Borders'
+  | 'Health & Social Rights'
+  | 'Transport & Infrastructure'
   | 'Digital & AI'
-  | 'Enlargement & Neighborhood'
   | 'Global Aid & Development'
+  | 'Enlargement & Neighborhood'
   | 'Rule of Law & Democracy'
   | 'Monetary Policy';
 

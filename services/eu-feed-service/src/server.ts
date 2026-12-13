@@ -3,7 +3,7 @@ import express from 'express';
 import http from 'http';
 import { WebSocket, WebSocketServer } from 'ws';
 import { COUNTRY_BY_ISO3 } from './data/geoKeywords';
-import { getEcArchiveTotalRecords, searchEcLiveArchive } from './fetchers/ecHistoricalFetcher';
+import { getEcArchiveFacets, getEcArchiveTotalRecords, searchEcLiveArchive } from './fetchers/ecHistoricalFetcher';
 import { fetchMepDetailedProfile } from './fetchers/epApiFetcher';
 import { EuFeedStore } from './services/feedStore';
 import { GeoScope, InstitutionId } from './types';
@@ -71,17 +71,36 @@ app.get('/api/search', (req, res) => {
   res.json({ query: q, total: items.length, archiveTotalRecords: getEcArchiveTotalRecords(), items });
 });
 
-// Federated 131,706+ Live EU Archive Pagination + Keyword Search (caches fetched pages into SQLite!)
+// Dynamic Live Category & Scope Facet Counts across 131,706+ EC Press Corner records
+app.get('/api/archive/facets', async (req, res) => {
+  const scope = typeof req.query.scope === 'string' ? req.query.scope.trim() : 'All Scopes';
+  const facets = await getEcArchiveFacets(scope);
+  res.json(facets);
+});
+
+// Federated 131,706+ Live EU Archive Pagination + Keyword/Scope/Category Search (caches fetched pages into SQLite!)
 app.get('/api/archive', async (req, res) => {
   const q = typeof req.query.q === 'string' ? req.query.q.trim() : '';
+  const scope = typeof req.query.scope === 'string' ? req.query.scope.trim() : 'All Scopes';
+  const category = typeof req.query.category === 'string' ? req.query.category.trim() : 'All';
   const page = Math.max(1, Number(req.query.page || 1));
   const pageSize = Math.min(40, Math.max(10, Number(req.query.pageSize || 24)));
   const year = typeof req.query.year === 'string' ? req.query.year.trim() : '';
 
   const localHits = q ? store.searchDocuments(q, 200) : [];
-  const ecRes = await searchEcLiveArchive({ query: q, page, pageSize });
+  const ecRes = await searchEcLiveArchive({ query: q, scope, category, page, pageSize });
   if (ecRes.items.length > 0) {
-    store.persistDocuments(ecRes.items);
+    // Tag returned EC items cleanly with the selected category/scope if fetched via live category query
+    const tagged = ecRes.items.map((item) => ({
+      ...item,
+      policyArea: category && category !== 'All' ? (category as any) : item.policyArea,
+      regions:
+        scope && scope !== 'All Scopes'
+          ? Array.from(new Set([scope, ...(item.regions || [])]))
+          : item.regions,
+    }));
+    store.persistDocuments(tagged);
+    ecRes.items = tagged;
   }
 
   // Merge local SQLite matches (Council/EP/ECB/ECHO) on page 1 with live paginated EC archive

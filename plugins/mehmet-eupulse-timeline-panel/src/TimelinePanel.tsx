@@ -33,9 +33,13 @@ const CATEGORIES = [
   'All',
   'Economy & Trade',
   'Foreign Policy & Security',
-  'Global Aid & Development',
   'Climate & Energy',
+  'Agriculture & Food',
+  'Migration & Borders',
+  'Health & Social Rights',
+  'Transport & Infrastructure',
   'Digital & AI',
+  'Global Aid & Development',
   'Enlargement & Neighborhood',
   'Rule of Law & Democracy',
   'Monetary Policy',
@@ -144,13 +148,16 @@ export const TimelinePanel: React.FC<PanelProps<TimelinePanelOptions>> = ({
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [visibleLimit, setVisibleLimit] = useState<number>(36);
 
-  // Federated 131,706+ Live Archive pagination & live keyword search state
+  // Federated 131,706+ Live Archive pagination, live keyword/scope/category search & dynamic facet counts
   const [liveArchiveItems, setLiveArchiveItems] = useState<WireItem[]>([]);
   const [archivePage, setArchivePage] = useState<number>(1);
   const [archiveTotalRecords, setArchiveTotalRecords] = useState<number>(131706);
   const [archiveMatchingTotal, setArchiveMatchingTotal] = useState<number>(0);
   const [archiveHasMore, setArchiveHasMore] = useState<boolean>(true);
   const [loadingArchive, setLoadingArchive] = useState<boolean>(false);
+  const [liveScopeTotal, setLiveScopeTotal] = useState<number | null>(null);
+  const [liveCategoryCounts, setLiveCategoryCounts] = useState<Record<string, number> | null>(null);
+  const [loadingFacets, setLoadingFacets] = useState<boolean>(false);
   const loadingRef = useRef<boolean>(false);
 
   const frame = data.series?.[0];
@@ -162,8 +169,31 @@ export const TimelinePanel: React.FC<PanelProps<TimelinePanelOptions>> = ({
     [customMeta.allNewsBaseline]
   );
 
+  // Dynamically fetch REAL official EC Archive category counts whenever the In Focus scope changes!
+  useEffect(() => {
+    let cancelled = false;
+    setLoadingFacets(true);
+    fetch(`${apiUrl}/api/archive/facets?scope=${encodeURIComponent(scope)}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((json) => {
+        if (cancelled || !json) return;
+        if (typeof json.archiveTotalRecords === 'number' && json.archiveTotalRecords > 1000) {
+          setArchiveTotalRecords(json.archiveTotalRecords);
+        }
+        setLiveScopeTotal(typeof json.scopeTotal === 'number' ? json.scopeTotal : null);
+        setLiveCategoryCounts(json.categories || null);
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) setLoadingFacets(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [apiUrl, scope]);
+
   const fetchArchivePage = useCallback(
-    async (pageNum: number, queryStr: string, replace: boolean) => {
+    async (pageNum: number, queryStr: string, activeScope: string, activeCat: string, replace: boolean) => {
       if (loadingRef.current) return;
       loadingRef.current = true;
       setLoadingArchive(true);
@@ -171,6 +201,8 @@ export const TimelinePanel: React.FC<PanelProps<TimelinePanelOptions>> = ({
         const params = new URLSearchParams({
           page: String(pageNum),
           pageSize: '24',
+          scope: activeScope,
+          category: activeCat,
         });
         if (queryStr.trim()) params.set('q', queryStr.trim());
         const res = await fetch(`${apiUrl}/api/archive?${params.toString()}`);
@@ -199,10 +231,11 @@ export const TimelinePanel: React.FC<PanelProps<TimelinePanelOptions>> = ({
     [apiUrl]
   );
 
-  // Debounced live search across the full 131,706+ official EU archive when typing >= 2 chars
+  // Live federated fetch whenever user searches, switches In Focus scope, or clicks a policy category
   useEffect(() => {
     const trimmed = search.trim();
-    if (trimmed.length < 2) {
+    const needsRemote = trimmed.length >= 2 || scope !== 'All Scopes' || category !== 'All';
+    if (!needsRemote) {
       setLiveArchiveItems([]);
       setArchiveMatchingTotal(0);
       setArchivePage(1);
@@ -210,10 +243,10 @@ export const TimelinePanel: React.FC<PanelProps<TimelinePanelOptions>> = ({
       return;
     }
     const timer = setTimeout(() => {
-      fetchArchivePage(1, trimmed, true);
-    }, 360);
+      fetchArchivePage(1, trimmed, scope, category, true);
+    }, trimmed.length >= 2 ? 340 : 60);
     return () => clearTimeout(timer);
-  }, [search, fetchArchivePage]);
+  }, [search, scope, category, fetchArchivePage]);
 
   const scopedItems = useMemo(() => {
     const basePool =
@@ -223,11 +256,10 @@ export const TimelinePanel: React.FC<PanelProps<TimelinePanelOptions>> = ({
         ? fullArchiveItems
         : rangeItems;
 
-    // Merge live federated archive pages (from search or infinite scroll) cleanly with local pool
     const combined =
-      search.trim().length >= 2 && liveArchiveItems.length > 0
+      liveArchiveItems.length > 0
         ? [...liveArchiveItems, ...basePool]
-        : [...basePool, ...liveArchiveItems];
+        : basePool;
 
     const seen = new Set<string>();
     const deduped = combined.filter((item) => {
@@ -240,32 +272,37 @@ export const TimelinePanel: React.FC<PanelProps<TimelinePanelOptions>> = ({
     if (yearScope === 'Grafana Range' || yearScope === 'All (2021–2026)') return deduped;
     const targetYear = Number(yearScope);
     return deduped.filter((item) => new Date(item.publishedAt).getFullYear() === targetYear);
-  }, [yearScope, rangeItems, fullArchiveItems, liveArchiveItems, search]);
+  }, [yearScope, rangeItems, fullArchiveItems, liveArchiveItems]);
+
+  // Filter by scope FIRST so local fallback counts also dynamically reflect the active In Focus scope!
+  const scopeFilteredItems = useMemo(() => {
+    if (scope === 'All Scopes') return scopedItems;
+    const sLow = scope.toLowerCase();
+    return scopedItems.filter((item) => {
+      const itemRegs = [item.region, ...(item.regions || [])].map((r) => r.toLowerCase());
+      if (sLow === 'eu-wide') {
+        return item.geoScope === 'eu-wide' || itemRegs.includes('eu-wide');
+      }
+      if (sLow === 'middle east') {
+        return itemRegs.some((r) => r.includes('middle east') || r === 'mena');
+      }
+      return itemRegs.some((r) => r.includes(sLow));
+    });
+  }, [scopedItems, scope]);
 
   const categoryCounts = useMemo(() => {
     const counts = new Map<string, number>();
-    counts.set('All', scopedItems.length);
-    for (const item of scopedItems) {
+    counts.set('All', scopeFilteredItems.length);
+    for (const item of scopeFilteredItems) {
       counts.set(item.policyArea, (counts.get(item.policyArea) ?? 0) + 1);
     }
     return counts;
-  }, [scopedItems]);
+  }, [scopeFilteredItems]);
 
   const filtered = useMemo(() => {
     const qNorm = normalizeSearch(search.trim());
-    return scopedItems.filter((item) => {
+    return scopeFilteredItems.filter((item) => {
       if (category !== 'All' && item.policyArea !== category) return false;
-      if (scope !== 'All Scopes') {
-        const sLow = scope.toLowerCase();
-        const itemRegs = [item.region, ...(item.regions || [])].map((r) => r.toLowerCase());
-        if (sLow === 'eu-wide') {
-          if (item.geoScope !== 'eu-wide' && !itemRegs.includes('eu-wide')) return false;
-        } else if (sLow === 'middle east') {
-          if (!itemRegs.some((r) => r.includes('middle east') || r === 'mena')) return false;
-        } else if (!itemRegs.some((r) => r.includes(sLow))) {
-          return false;
-        }
-      }
       if (qNorm) {
         const hay = normalizeSearch(
           `${item.title} ${item.description} ${item.fullText || ''} ${item.countryNames.join(' ')} ${item.region} ${(item.regions || []).join(' ')} ${item.policyArea}`
@@ -274,7 +311,7 @@ export const TimelinePanel: React.FC<PanelProps<TimelinePanelOptions>> = ({
       }
       return true;
     });
-  }, [scopedItems, category, scope, search]);
+  }, [scopeFilteredItems, category, search]);
 
   const visibleSlice = useMemo(() => filtered.slice(0, visibleLimit), [filtered, visibleLimit]);
   const dayBuckets = useMemo(() => groupChronologicallyByDay(visibleSlice), [visibleSlice]);
@@ -381,22 +418,36 @@ export const TimelinePanel: React.FC<PanelProps<TimelinePanelOptions>> = ({
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap' }}>
           {CATEGORIES.map((cat) => {
-            const count = categoryCounts.get(cat) ?? 0;
+            const localCount = categoryCounts.get(cat) ?? 0;
             const active = category === cat;
-            const displayCount =
-              cat === 'All' &&
-              scope === 'All Scopes' &&
+            const useLiveFacets =
               (yearScope === 'Grafana Range' || yearScope === 'All (2021–2026)') &&
-              search.trim().length < 2
-                ? `${archiveTotalRecords.toLocaleString()}+`
-                : cat === 'All' && search.trim().length >= 2 && archiveMatchingTotal > 0
-                ? archiveMatchingTotal.toLocaleString()
-                : count.toLocaleString();
+              search.trim().length < 2 &&
+              liveCategoryCounts !== null;
+
+            let displayCount: string;
+            if (cat === 'All' && search.trim().length >= 2 && archiveMatchingTotal > 0) {
+              displayCount = archiveMatchingTotal.toLocaleString();
+            } else if (useLiveFacets) {
+              if (cat === 'All') {
+                const tot = liveScopeTotal ?? archiveTotalRecords;
+                displayCount = scope === 'All Scopes' ? `${tot.toLocaleString()}+` : tot.toLocaleString();
+              } else {
+                const liveVal = liveCategoryCounts![cat];
+                displayCount = (typeof liveVal === 'number' ? Math.max(liveVal, localCount) : localCount).toLocaleString();
+              }
+            } else {
+              displayCount = localCount.toLocaleString();
+            }
+
             return (
               <button
                 key={cat}
                 type="button"
-                onClick={() => setCategory(cat)}
+                onClick={() => {
+                  setCategory(cat);
+                  setVisibleLimit(36);
+                }}
                 style={{
                   padding: '3px 9px',
                   borderRadius: 3,
@@ -405,7 +456,8 @@ export const TimelinePanel: React.FC<PanelProps<TimelinePanelOptions>> = ({
                   cursor: 'pointer',
                   border: active ? '1px solid #003399' : '1px solid #E2E8F0',
                   background: active ? '#003399' : '#FFFFFF',
-                  color: active ? '#FFFFFF' : count === 0 ? '#94A3B8' : '#334155',
+                  color: active ? '#FFFFFF' : '#334155',
+                  opacity: loadingFacets ? 0.72 : 1,
                 }}
               >
                 {cat} ({displayCount})
@@ -458,7 +510,7 @@ export const TimelinePanel: React.FC<PanelProps<TimelinePanelOptions>> = ({
               setVisibleLimit((n) => n + 24);
             } else if (archiveHasMore && !loadingRef.current) {
               const nextPage = liveArchiveItems.length === 0 ? 2 : archivePage + 1;
-              fetchArchivePage(nextPage, search.trim(), false);
+              fetchArchivePage(nextPage, search.trim(), scope, category, false);
               setVisibleLimit((n) => n + 24);
             }
           }
@@ -616,7 +668,7 @@ export const TimelinePanel: React.FC<PanelProps<TimelinePanelOptions>> = ({
                   setVisibleLimit((n) => n + 36);
                 } else {
                   const nextPage = liveArchiveItems.length === 0 ? 2 : archivePage + 1;
-                  fetchArchivePage(nextPage, search.trim(), false);
+                  fetchArchivePage(nextPage, search.trim(), scope, category, false);
                   setVisibleLimit((n) => n + 36);
                 }
               }}

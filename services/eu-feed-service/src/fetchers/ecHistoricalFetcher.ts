@@ -123,13 +123,133 @@ export async function fetchEcHistoricalArchive(): Promise<{
   };
 }
 
+export const CATEGORY_EC_TERMS: Record<string, string> = {
+  'Economy & Trade': 'economy',
+  'Foreign Policy & Security': 'security',
+  'Climate & Energy': 'climate',
+  'Agriculture & Food': 'agriculture',
+  'Migration & Borders': 'migration',
+  'Health & Social Rights': 'health',
+  'Transport & Infrastructure': 'transport',
+  'Digital & AI': 'digital',
+  'Global Aid & Development': 'humanitarian',
+  'Enlargement & Neighborhood': 'enlargement',
+  'Rule of Law & Democracy': 'democracy',
+  'Monetary Policy': 'eurozone',
+};
+
+export const SCOPE_EC_TERMS: Record<string, string> = {
+  'All Scopes': '',
+  'EU-Wide': 'Member States',
+  'Middle East': 'Middle East',
+  'Black Sea': 'Black Sea',
+  Africa: 'Africa',
+  'Western Balkans': 'Balkans',
+  'Indo-Pacific': 'Asia',
+  Americas: 'Latin America',
+};
+
+interface CachedFacets {
+  fetchedAt: number;
+  scope: string;
+  total: number;
+  categories: Record<string, number>;
+}
+
+const facetsCache = new Map<string, CachedFacets>();
+
+async function fetchEcCountOnly(textTerm: string): Promise<number> {
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 7000);
+    const params = new URLSearchParams({
+      language: 'en',
+      pagesize: '1',
+      pagenumber: '1',
+    });
+    if (textTerm.trim()) params.set('text', textTerm.trim());
+    const res = await fetch(`${EC_SEARCH_BASE}?${params.toString()}`, {
+      signal: controller.signal,
+      headers: {
+        Accept: 'application/json',
+        'User-Agent': 'EUforCitizens-MIS233/3.2',
+      },
+    });
+    clearTimeout(timer);
+    if (!res.ok) return 0;
+    const json: any = await res.json();
+    const total = Number(json?.totalNumber ?? 0);
+    if (!textTerm.trim() && total > 1000) {
+      latestEcTotalRecords = total;
+    }
+    return total;
+  } catch {
+    return 0;
+  }
+}
+
+/**
+ * Returns live official European Commission Archive counts for ALL 12 EU Policy Categories
+ * dynamically recalculated for the selected geographic scope (All Scopes, EU-Wide, Middle East,
+ * Black Sea, Africa, Western Balkans, Indo-Pacific, Americas). Cached per scope for 30 minutes!
+ */
+export async function getEcArchiveFacets(scope = 'All Scopes'): Promise<{
+  scope: string;
+  archiveTotalRecords: number;
+  scopeTotal: number;
+  categories: Record<string, number>;
+}> {
+  const normalizedScope = Object.prototype.hasOwnProperty.call(SCOPE_EC_TERMS, scope) ? scope : 'All Scopes';
+  const existing = facetsCache.get(normalizedScope);
+  if (existing && Date.now() - existing.fetchedAt < 30 * 60_000) {
+    return {
+      scope: normalizedScope,
+      archiveTotalRecords: latestEcTotalRecords,
+      scopeTotal: existing.total,
+      categories: existing.categories,
+    };
+  }
+
+  const scopeTerm = SCOPE_EC_TERMS[normalizedScope] || '';
+  const categoryEntries = Object.entries(CATEGORY_EC_TERMS);
+
+  const [scopeTotal, ...catCounts] = await Promise.all([
+    fetchEcCountOnly(scopeTerm),
+    ...categoryEntries.map(([, catTerm]) =>
+      fetchEcCountOnly(scopeTerm ? `${scopeTerm} ${catTerm}` : catTerm)
+    ),
+  ]);
+
+  const categories: Record<string, number> = {};
+  categoryEntries.forEach(([catName], idx) => {
+    categories[catName] = catCounts[idx] ?? 0;
+  });
+
+  const resolvedScopeTotal = scopeTotal || (normalizedScope === 'All Scopes' ? latestEcTotalRecords : 0);
+  facetsCache.set(normalizedScope, {
+    fetchedAt: Date.now(),
+    scope: normalizedScope,
+    total: resolvedScopeTotal,
+    categories,
+  });
+
+  return {
+    scope: normalizedScope,
+    archiveTotalRecords: latestEcTotalRecords,
+    scopeTotal: resolvedScopeTotal,
+    categories,
+  };
+}
+
 /**
  * Federated live query against the entire 131,706+ EC Press Corner Archive!
- * Supports keyword search (including dual Türkiye + Turkey synonym search) and true pagination
- * so the browser never loads 150k rows into memory while searching & scrolling the entire corpus.
+ * Supports keyword search (including dual Türkiye + Turkey synonym search), scope + policy category filtering,
+ * and true pagination so the browser never loads 150k rows into memory while searching & scrolling the entire corpus.
  */
 export async function searchEcLiveArchive(opts: {
   query?: string;
+  scope?: string;
+  category?: string;
   page?: number;
   pageSize?: number;
   forcedCountryIso3?: string;
@@ -137,6 +257,8 @@ export async function searchEcLiveArchive(opts: {
   const page = Math.max(1, opts.page || 1);
   const pageSize = Math.min(50, Math.max(10, opts.pageSize || 24));
   const rawQ = (opts.query || '').trim();
+  const scopeTerm = opts.scope && opts.scope !== 'All Scopes' ? SCOPE_EC_TERMS[opts.scope] || '' : '';
+  const catTerm = opts.category && opts.category !== 'All' ? CATEGORY_EC_TERMS[opts.category] || '' : '';
 
   // Build synonym query variants (e.g., searching Türkiye or Turkey queries BOTH!)
   const qNorm = rawQ
@@ -144,14 +266,16 @@ export async function searchEcLiveArchive(opts: {
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     .replace(/ı/g, 'i');
-  const queryTerms: string[] = [];
+  const baseTerms: string[] = [];
   if (!rawQ) {
-    queryTerms.push('');
+    baseTerms.push('');
   } else if (qNorm === 'turkiye' || qNorm === 'turkey') {
-    queryTerms.push('Türkiye', 'Turkey');
+    baseTerms.push('Türkiye', 'Turkey');
   } else {
-    queryTerms.push(rawQ);
+    baseTerms.push(rawQ);
   }
+
+  const queryTerms = baseTerms.map((t) => [scopeTerm, catTerm, t].filter(Boolean).join(' ').trim());
 
   try {
     const responses = await Promise.all(

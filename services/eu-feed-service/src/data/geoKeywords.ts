@@ -151,12 +151,28 @@ export const POLICY_KEYWORDS: Record<PolicyArea, string[]> = {
     'sanctions', 'defence', 'defense', 'security', 'nato', 'ukraine', 'russia', 'gaza',
     'middle east', 'foreign affairs', 'peace', 'military', 'geopolitical', 'hybrid threat',
   ],
+  'Agriculture & Food': [
+    'agriculture', 'farming', 'farmers', 'cap', 'common agricultural policy', 'food safety',
+    'fisheries', 'rural development', 'livestock', 'pesticides', 'efsa', 'agrifood', 'harvest',
+  ],
+  'Migration & Borders': [
+    'migration', 'asylum', 'schengen', 'frontex', 'border management', 'migrant',
+    'visa', 'smuggling', 'return directive', 'refugee pact', 'external borders',
+  ],
+  'Health & Social Rights': [
+    'health', 'pharmaceutical', 'medicine', 'hospital', 'vaccine', 'cancer', 'public health',
+    'employment', 'workers', 'minimum wage', 'social rights', 'housing', 'education', 'erasmus',
+  ],
+  'Transport & Infrastructure': [
+    'transport', 'railway', 'rail', 'aviation', 'airline', 'maritime', 'shipping',
+    'mobility', 'ten-t', 'highway', 'port', 'automotive', 'electric vehicle', 'corridor',
+  ],
   'Rule of Law & Democracy': [
-    'rule of law', 'human rights', 'democracy', 'asylum', 'migration', 'schengen',
-    'parliament', 'election', 'court of justice', 'transparency', 'anti-corruption', 'media freedom',
+    'rule of law', 'human rights', 'democracy', 'parliament', 'election', 'court of justice',
+    'transparency', 'anti-corruption', 'media freedom', 'fundamental rights', 'disinformation',
   ],
   'Economy & Trade': [
     'trade', 'tariff', 'single market', 'competitiveness', 'budget', 'gdp', 'investment',
-    'state aid', 'antitrust', 'merger', 'mercosur', 'industry', 'cohesion', 'recovery', 'customs', 'agriculture',
+    'state aid', 'antitrust', 'merger', 'mercosur', 'industry', 'cohesion', 'recovery', 'customs',
   ],
 };
