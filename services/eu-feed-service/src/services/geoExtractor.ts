@@ -8,7 +8,7 @@ export interface GeoAnalysisResult {
   procedureRef?: string;
 }
 
-const PROCEDURE_REGEX = /\b(20\d{2}\/\d{4}\((?:COD|CNS|APP|INI|NLE|RSP)\))\b/i;
+const PROCEDURE_REGEX = /\b(20\d{2}\/\d{4}\((?:COD|CNS|APP|INI|NLE|RSP)\))/i;
 
 export function extractGeoAndPolicy(
   title: string,
