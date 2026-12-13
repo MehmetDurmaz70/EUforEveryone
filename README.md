@@ -86,5 +86,5 @@ cd plugins/mehmet-eupulse-timeline-panel && npm test && cd ../..
 
 ## Demo & Screenshots
 
-- **Public GitHub Repository:** https://github.com/MehmetDurmaz70/EUforCitizens
+- **Public GitHub Repository:** https://github.com/MehmetDurmaz70/EUforEveryone
 - **YouTube Demo Video:** https://youtu.be/g4Fo9FQ-zaQ
