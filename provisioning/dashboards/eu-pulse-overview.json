@@ -1,11 +1,13 @@
 {
   "uid": "eu-pulse-overview",
   "title": "EUforEveryone — Global European Union Observatory",
-  "tags": ["eu", "euforeveryone", "mis233", "mehmet-durmaz"],
+  "description": "MIS 233 Advanced Web Development (Boğaziçi University) x European Economics & Politics (Utrecht University) — Developed by Mehmet Durmaz",
+  "tags": ["eu", "euforeveryone", "mis233", "mehmet-durmaz", "websocket"],
   "timezone": "browser",
   "schemaVersion": 39,
-  "version": 4,
+  "version": 5,
   "refresh": "1m",
+  "editable": true,
   "style": "light",
   "time": {
     "from": "now-5y",
@@ -20,13 +22,14 @@
       "gridPos": { "x": 0, "y": 0, "w": 24, "h": 24 },
       "datasource": {
         "type": "mehmet-eupulse-datasource",
-        "uid": "eu-pulse-ds"
+        "uid": "eupulse-live-ds"
       },
       "targets": [
         {
           "refId": "A",
           "institutions": ["commission", "parliament", "council", "ecb"],
           "policyArea": "All",
+          "useWebSocket": true,
           "limit": 600
         }
       ],
