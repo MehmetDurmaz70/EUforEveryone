@@ -1,41 +1,42 @@
-import React, { useMemo, useState } from 'react';
-import { MepMember, PoliticalGroupInfo } from '../types';
-import { EuFlagSvg } from './EuBranding';
+import React, { useEffect, useMemo, useState } from 'react';
+import { synthesizeMepAiInsight } from '../ai/mepAiInsight';
+import { LegislativeProcedure, MepDetailedProfile, MepMember, PoliticalGroupInfo } from '../types';
+import { EuFlagImg, GROUP_LOGO_URL, LOGO_BASE, PortraitAvatar } from './EuBranding';
 
 interface Props {
   meps: MepMember[];
   politicalGroups: PoliticalGroupInfo[];
+  procedures: LegislativeProcedure[];
+  apiUrl: string;
   onSelectGroupExternal?: (groupShortName: string) => void;
   onSelectCountry?: (iso3: string, name: string) => void;
 }
 
-// Left-to-right European Parliament spectrum matching Europe Elects + Official EP 2024-2029
 const SPECTRUM_ORDER = ['The Left', 'Greens/EFA', 'S&D', 'Renew', 'EPP', 'ECR', 'PfE', 'ESN', 'NI'];
 
-// Europe Elects high-contrast vibrant palette
-const EUROPE_ELECTS_COLORS: Record<string, { fill: string; stroke: string; badgeBg: string; badgeText: string; emblem: string }> = {
-  'The Left': { fill: '#991B1B', stroke: '#7F1D1D', badgeBg: '#FFFFFF', badgeText: '#991B1B', emblem: '★' },
-  'Greens/EFA': { fill: '#16A34A', stroke: '#15803D', badgeBg: '#16A34A', badgeText: '#FFFFFF', emblem: '✿' },
-  'S&D': { fill: '#EF4444', stroke: '#DC2626', badgeBg: '#DC2626', badgeText: '#FFFFFF', emblem: 'S&D' },
-  Renew: { fill: '#FACC15', stroke: '#CA8A04', badgeBg: '#0284C7', badgeText: '#FFFFFF', emblem: 'renew' },
-  EPP: { fill: '#38BDF8', stroke: '#0284C7', badgeBg: '#0369A1', badgeText: '#FFFFFF', emblem: 'epp' },
-  ECR: { fill: '#1D4ED8', stroke: '#1E3A8A', badgeBg: '#1D4ED8', badgeText: '#FFFFFF', emblem: 'ECR' },
-  PfE: { fill: '#18181B', stroke: '#3F3F46', badgeBg: '#1E1B4B', badgeText: '#FFFFFF', emblem: 'PfE' },
-  ESN: { fill: '#52525B', stroke: '#27272A', badgeBg: '#334155', badgeText: '#FFFFFF', emblem: 'ESN' },
-  NI: { fill: '#9CA3AF', stroke: '#6B7280', badgeBg: '#64748B', badgeText: '#FFFFFF', emblem: 'NI' },
+// Europe Elects high-contrast hemicycle palette
+const EUROPE_ELECTS_COLORS: Record<string, { fill: string; stroke: string }> = {
+  'The Left': { fill: '#991B1B', stroke: '#7F1D1D' },
+  'Greens/EFA': { fill: '#16A34A', stroke: '#15803D' },
+  'S&D': { fill: '#EF4444', stroke: '#DC2626' },
+  Renew: { fill: '#FACC15', stroke: '#CA8A04' },
+  EPP: { fill: '#38BDF8', stroke: '#0284C7' },
+  ECR: { fill: '#1D4ED8', stroke: '#1E3A8A' },
+  PfE: { fill: '#18181B', stroke: '#3F3F46' },
+  ESN: { fill: '#52525B', stroke: '#27272A' },
+  NI: { fill: '#9CA3AF', stroke: '#6B7280' },
 };
 
-// Official EP-style outer badge anchor positions around the hemicycle (x, y in 600x345 viewBox)
 const OUTER_BADGE_POS: Record<string, { x: number; y: number }> = {
-  'The Left': { x: 14, y: 244 },
-  'Greens/EFA': { x: 24, y: 112 },
-  'S&D': { x: 14, y: 178 },
-  Renew: { x: 94, y: 22 },
-  EPP: { x: 410, y: 18 },
-  ECR: { x: 500, y: 92 },
-  PfE: { x: 506, y: 164 },
-  ESN: { x: 506, y: 230 },
-  NI: { x: 432, y: 288 },
+  'The Left': { x: 8, y: 248 },
+  'S&D': { x: 8, y: 178 },
+  'Greens/EFA': { x: 22, y: 108 },
+  Renew: { x: 96, y: 20 },
+  EPP: { x: 406, y: 18 },
+  ECR: { x: 498, y: 94 },
+  PfE: { x: 506, y: 168 },
+  ESN: { x: 506, y: 238 },
+  NI: { x: 422, y: 292 },
 };
 
 interface SeatPoint {
@@ -49,13 +50,41 @@ interface SeatPoint {
 export const ParliamentHemicycle: React.FC<Props> = ({
   meps,
   politicalGroups,
+  procedures,
+  apiUrl,
   onSelectGroupExternal,
   onSelectCountry,
 }) => {
   const [selectedGroup, setSelectedGroup] = useState<string>('ALL');
   const [selectedCountry, setSelectedCountry] = useState<string>('ALL');
-  const [selectedMep, setSelectedMep] = useState<MepMember | null>(null);
+  const [selectedMep, setSelectedMep] = useState<MepMember | null>(meps[0] || null);
+  const [mepDetail, setMepDetail] = useState<MepDetailedProfile | null>(null);
+  const [loadingDetail, setLoadingDetail] = useState(false);
   const [search, setSearch] = useState<string>('');
+
+  // Fetch live EP Open Data v2 detail whenever user clicks an MEP seat
+  useEffect(() => {
+    if (!selectedMep) {
+      setMepDetail(null);
+      return;
+    }
+    let cancelled = false;
+    setLoadingDetail(true);
+    fetch(`${apiUrl}/api/mep/${encodeURIComponent(selectedMep.id)}/profile`)
+      .then((r) => r.json())
+      .then((d: MepDetailedProfile) => {
+        if (!cancelled) setMepDetail(d);
+      })
+      .catch(() => {
+        if (!cancelled) setMepDetail(null);
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingDetail(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedMep, apiUrl]);
 
   const orderedMeps = useMemo(() => {
     const rank = (g: string) => {
@@ -75,15 +104,15 @@ export const ParliamentHemicycle: React.FC<Props> = ({
     return Array.from(map.entries()).sort((a, b) => a[1].localeCompare(b[1]));
   }, [meps]);
 
-  // Spacious 12-row hemicycle with clear inter-seat gaps & group aisle breathing room
+  // Spacious 12-row hemicycle with generous seat spacing
   const seats = useMemo<SeatPoint[]>(() => {
     const total = orderedMeps.length;
     if (total === 0) return [];
     const rows = 12;
-    const innerR = 86;
-    const outerR = 205;
+    const innerR = 88;
+    const outerR = 204;
     const cx = 300;
-    const cy = 274;
+    const cy = 276;
 
     const radii = Array.from({ length: rows }, (_, i) => innerR + ((outerR - innerR) * i) / (rows - 1));
     const rSum = radii.reduce((a, b) => a + b, 0);
@@ -99,7 +128,6 @@ export const ParliamentHemicycle: React.FC<Props> = ({
       const count = rowCounts[row];
       const r = radii[row];
       for (let j = 0; j < count; j++) {
-        // Leave slight clean angle margin at bottom edges (0.04 to PI - 0.04)
         const angle = Math.PI - 0.03 - (j / Math.max(1, count - 1)) * (Math.PI - 0.06);
         slots.push({ angle, r });
       }
@@ -141,36 +169,44 @@ export const ParliamentHemicycle: React.FC<Props> = ({
   const handleGroupClick = (shortName: string) => {
     const next = selectedGroup === shortName ? 'ALL' : shortName;
     setSelectedGroup(next);
-    if (next !== 'ALL') {
-      onSelectGroupExternal?.(next);
-    }
+    if (next !== 'ALL') onSelectGroupExternal?.(next);
   };
 
+  const activeGroupInfo = selectedMep
+    ? politicalGroups.find((g) => g.shortName === selectedMep.politicalGroup)
+    : undefined;
+
+  const aiInsight = useMemo(
+    () =>
+      selectedMep
+        ? synthesizeMepAiInsight(selectedMep, mepDetail, activeGroupInfo, procedures)
+        : null,
+    [selectedMep, mepDetail, activeGroupInfo, procedures]
+  );
+
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
-          <EuFlagSvg width={22} height={15} />
-          <span style={{ fontSize: 13, fontWeight: 700, color: '#F8FAFC' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <EuFlagImg width={24} height={16} />
+          <span style={{ fontSize: 14, fontWeight: 700, color: '#0F172A' }}>
             European Parliament Hemicycle ({filteredMeps.length} / {meps.length} MEPs)
           </span>
         </div>
-        <span style={{ fontSize: 10, color: '#94A3B8', fontFamily: 'monospace' }}>
-          Click any seat or party logo
-        </span>
+        <span style={{ fontSize: 11, color: '#64748B' }}>Click any seat or official party logo</span>
       </div>
 
-      {/* Crisp Light-Card Hemicycle Stage (Europe Elects vibrant dots + Official EP 2024-2029 outer party logos) */}
+      {/* Crisp White Hemicycle with Europe Elects Colors & Official Wikimedia Party Logos */}
       <div
         style={{
-          background: '#F8FAFC',
-          border: '1px solid #CBD5E1',
+          background: '#FFFFFF',
+          border: '1px solid #E2E8F0',
           borderRadius: 10,
-          padding: '8px 6px 6px',
+          padding: '10px 8px 6px',
         }}
       >
-        <svg viewBox="0 0 600 342" style={{ width: '100%', height: 'auto', display: 'block' }}>
-          {/* 720 Spacious Seat Dots */}
+        <svg viewBox="0 0 600 348" style={{ width: '100%', height: 'auto', display: 'block' }}>
+          {/* 720 Seat Dots */}
           {seats.map((s) => {
             const active = matchesFilter(s.mep);
             const isSelected = selectedMep?.id === s.mep.id;
@@ -182,8 +218,8 @@ export const ParliamentHemicycle: React.FC<Props> = ({
                 r={isSelected ? 5.6 : 3.25}
                 fill={s.fill}
                 fillOpacity={active ? (isSelected ? 1 : 0.96) : 0.14}
-                stroke={isSelected ? '#0F172A' : s.stroke}
-                strokeWidth={isSelected ? 1.8 : 0.45}
+                stroke={isSelected ? '#003399' : s.stroke}
+                strokeWidth={isSelected ? 2 : 0.4}
                 style={{ cursor: 'pointer', transition: 'opacity 0.15s ease' }}
                 onClick={() => {
                   setSelectedMep(s.mep);
@@ -195,11 +231,12 @@ export const ParliamentHemicycle: React.FC<Props> = ({
             );
           })}
 
-          {/* Official EP-Style Clickable Party Logo Badges Around the Outer Arc */}
+          {/* Real Official Wikimedia Political Group Logo Cards around the outer arc */}
           {politicalGroups.map((g) => {
             const pos = OUTER_BADGE_POS[g.shortName];
             if (!pos) return null;
             const pal = EUROPE_ELECTS_COLORS[g.shortName] || EUROPE_ELECTS_COLORS.NI;
+            const logoUrl = GROUP_LOGO_URL[g.shortName];
             const isSelected = selectedGroup === g.shortName;
             return (
               <g
@@ -209,186 +246,215 @@ export const ParliamentHemicycle: React.FC<Props> = ({
                 onClick={() => handleGroupClick(g.shortName)}
               >
                 <rect
-                  width={80}
-                  height={44}
+                  width={84}
+                  height={48}
                   rx={6}
-                  fill={pal.badgeBg}
-                  stroke={isSelected ? '#0F172A' : pal.fill}
-                  strokeWidth={isSelected ? 2.6 : 1.5}
+                  fill="#FFFFFF"
+                  stroke={isSelected ? '#003399' : '#CBD5E1'}
+                  strokeWidth={isSelected ? 2.4 : 1.1}
                   opacity={selectedGroup === 'ALL' || isSelected ? 1 : 0.42}
                 />
-                {/* Left color bar accent */}
-                <rect x={0} y={0} width={7} height={44} rx={2} fill={pal.fill} />
+                <rect x={0} y={0} width={6} height={48} rx={2} fill={pal.fill} />
+                {logoUrl ? (
+                  <image
+                    href={logoUrl}
+                    x={11}
+                    y={5}
+                    width={66}
+                    height={23}
+                    preserveAspectRatio="xMidYMid meet"
+                  />
+                ) : (
+                  <text x={45} y={20} textAnchor="middle" fill="#334155" fontSize={11} fontWeight={800}>
+                    {g.shortName}
+                  </text>
+                )}
                 <text
-                  x={44}
-                  y={19}
+                  x={45}
+                  y={42}
                   textAnchor="middle"
-                  fill={pal.badgeText}
-                  fontSize={14}
+                  fill="#0F172A"
+                  fontSize={10.5}
                   fontWeight={800}
                   fontFamily="system-ui, sans-serif"
                 >
-                  {g.seats}
-                </text>
-                <text
-                  x={44}
-                  y={35}
-                  textAnchor="middle"
-                  fill={pal.badgeText}
-                  fontSize={9.5}
-                  fontWeight={700}
-                  fontFamily="system-ui, sans-serif"
-                >
-                  {g.shortName}
+                  {g.seats} seats
                 </text>
               </g>
             );
           })}
 
-          {/* Center Podium: Seat Count + 10th Parliament + EU Flag Emblem */}
-          <text
-            x={300}
-            y={224}
-            textAnchor="middle"
-            fill="#0F172A"
-            fontSize={22}
-            fontWeight={800}
-            fontFamily="Georgia, serif"
-          >
+          {/* Center Podium */}
+          <text x={300} y={222} textAnchor="middle" fill="#0F172A" fontSize={23} fontWeight={800} fontFamily="Georgia, serif">
             {selectedGroup === 'ALL' ? `${meps.length}` : `${filteredMeps.length}`}
           </text>
-          <text
-            x={300}
-            y={241}
-            textAnchor="middle"
-            fill="#475569"
-            fontSize={12}
-            fontWeight={600}
-          >
+          <text x={300} y={239} textAnchor="middle" fill="#64748B" fontSize={12} fontWeight={600}>
             {selectedGroup === 'ALL' ? 'seats' : `${selectedGroup} seats`}
           </text>
-          <text
-            x={300}
-            y={266}
-            textAnchor="middle"
-            fill="#0F172A"
-            fontSize={13.5}
-            fontWeight={800}
-          >
+          <text x={300} y={264} textAnchor="middle" fill="#0F172A" fontSize={13.5} fontWeight={800}>
             European Parliament
           </text>
-          <text
-            x={300}
-            y={282}
-            textAnchor="middle"
-            fill="#334155"
-            fontSize={11}
-            fontWeight={600}
-          >
+          <text x={300} y={280} textAnchor="middle" fill="#475569" fontSize={11}>
             10th Term · 2024–2029
           </text>
-          {/* Mini Official EU Flag inside SVG center podium */}
-          <g transform="translate(282, 292)">
-            <rect width="36" height="24" rx="2" fill="#003399" />
-            {Array.from({ length: 12 }, (_, i) => {
-              const a = (-Math.PI / 2) + (i * 2 * Math.PI) / 12;
-              return (
-                <circle
-                  key={i}
-                  cx={18 + 7.2 * Math.cos(a)}
-                  cy={12 + 7.2 * Math.sin(a)}
-                  r={1.15}
-                  fill="#FFCC00"
-                />
-              );
-            })}
-          </g>
+          <image href={`${LOGO_BASE}/eu_flag.svg`} x={282} y={291} width={36} height={24} />
         </svg>
       </div>
 
-      {/* Selected MEP Card WITH Short Biography & Official EP Link */}
-      {selectedMep && (() => {
+      {/* Selected MEP Card: Real Official Portrait + Client-Side AI Citizen Insight */}
+      {selectedMep && aiInsight && (() => {
         const pal = EUROPE_ELECTS_COLORS[selectedMep.politicalGroup] || EUROPE_ELECTS_COLORS.NI;
         return (
           <div
             style={{
-              background: '#141A24',
-              border: `1px solid ${pal.fill}`,
+              background: '#FFFFFF',
+              border: '1px solid #CBD5E1',
               borderLeft: `4px solid ${pal.fill}`,
-              borderRadius: 7,
-              padding: '10px 12px',
+              borderRadius: 8,
+              padding: 14,
               display: 'flex',
               flexDirection: 'column',
-              gap: 5,
+              gap: 10,
             }}
           >
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
-              <div style={{ fontSize: 14, fontWeight: 700, color: '#F8FAFC' }}>{selectedMep.fullName}</div>
-              <span
-                style={{
-                  fontSize: 10,
-                  fontWeight: 800,
-                  padding: '2px 7px',
-                  borderRadius: 4,
-                  background: pal.fill,
-                  color: selectedMep.politicalGroup === 'Renew' ? '#0F172A' : '#FFFFFF',
-                }}
-              >
-                {selectedMep.politicalGroup}
-              </span>
-            </div>
-            <div style={{ fontSize: 11.5, color: '#CBD5E1' }}>
-              Country:{' '}
-              <button
-                type="button"
-                onClick={() => onSelectCountry?.(selectedMep.countryCode, selectedMep.countryName)}
-                style={{
-                  background: 'none',
-                  border: 'none',
-                  color: '#60A5FA',
-                  cursor: 'pointer',
-                  padding: 0,
-                  textDecoration: 'underline',
-                  fontSize: 11.5,
-                }}
-              >
-                {selectedMep.countryName} ({selectedMep.countryCode})
-              </button>
-              {selectedMep.committee ? ` · Committee: ${selectedMep.committee}` : ''}
-            </div>
-            {selectedMep.bio && (
-              <div style={{ fontSize: 11.5, color: '#94A3B8', lineHeight: 1.48 }}>
-                {selectedMep.bio}
+            <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
+              <PortraitAvatar
+                name={selectedMep.fullName}
+                directUrl={mepDetail?.photoUrl || selectedMep.photoUrl}
+                apiUrl={apiUrl}
+                size={56}
+                accentColor={pal.fill}
+              />
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                  <div style={{ fontSize: 15, fontWeight: 700, color: '#0F172A' }}>{selectedMep.fullName}</div>
+                  <span
+                    style={{
+                      fontSize: 10.5,
+                      fontWeight: 700,
+                      padding: '2px 8px',
+                      borderRadius: 4,
+                      background: pal.fill,
+                      color: selectedMep.politicalGroup === 'Renew' ? '#0F172A' : '#FFFFFF',
+                      flexShrink: 0,
+                    }}
+                  >
+                    {selectedMep.politicalGroup}
+                  </span>
+                </div>
+                <div style={{ fontSize: 12, color: '#475569', marginTop: 3 }}>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onSelectCountry?.(
+                        mepDetail?.countryCode || selectedMep.countryCode,
+                        mepDetail?.countryName || selectedMep.countryName
+                      )
+                    }
+                    style={{
+                      background: 'none',
+                      border: 'none',
+                      color: '#003399',
+                      cursor: 'pointer',
+                      padding: 0,
+                      fontWeight: 600,
+                      textDecoration: 'underline',
+                      fontSize: 12,
+                    }}
+                  >
+                    {mepDetail?.countryName || selectedMep.countryName}
+                  </button>
+                  {mepDetail?.placeOfBirth ? ` · Born in ${mepDetail.placeOfBirth}` : ''}
+                  {mepDetail?.activeSinceYear ? ` · MEP since ${mepDetail.activeSinceYear}` : ''}
+                </div>
               </div>
-            )}
+            </div>
+
+            {/* Client-Side AI Profile Insight */}
+            <div
+              style={{
+                background: '#F7F9FC',
+                border: '1px solid #E2E8F0',
+                borderRadius: 6,
+                padding: '9px 11px',
+              }}
+            >
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
+                <span style={{ fontSize: 10, fontWeight: 800, color: '#003399', letterSpacing: '0.05em', textTransform: 'uppercase' }}>
+                  AI Citizen Insight
+                </span>
+                <span style={{ fontSize: 10, color: '#64748B' }}>
+                  {loadingDetail ? 'Syncing EP record…' : mepDetail?.fetchedLive ? 'EP Open Data + Votes' : 'Parliament Profile'}
+                </span>
+              </div>
+              <div style={{ fontSize: 12, color: '#1E293B', lineHeight: 1.55 }}>{aiInsight.summary}</div>
+
+              {(aiInsight.supportedLaws.length > 0 || aiInsight.opposedLaws.length > 0) && (
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5, marginTop: 7 }}>
+                  {aiInsight.supportedLaws.slice(0, 2).map((law) => (
+                    <span
+                      key={law}
+                      style={{
+                        fontSize: 10,
+                        padding: '2px 7px',
+                        borderRadius: 4,
+                        background: '#ECFDF5',
+                        border: '1px solid #A7F3D0',
+                        color: '#065F46',
+                        fontWeight: 600,
+                      }}
+                    >
+                      ✓ Supported: {law.slice(0, 28)}
+                    </span>
+                  ))}
+                  {aiInsight.opposedLaws.slice(0, 1).map((law) => (
+                    <span
+                      key={law}
+                      style={{
+                        fontSize: 10,
+                        padding: '2px 7px',
+                        borderRadius: 4,
+                        background: '#FEF2F2',
+                        border: '1px solid #FECACA',
+                        color: '#991B1B',
+                        fontWeight: 600,
+                      }}
+                    >
+                      ✕ Opposed: {law.slice(0, 28)}
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
+
             {selectedMep.profileUrl && (
               <a
                 href={selectedMep.profileUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                style={{ fontSize: 10.5, color: '#60A5FA', textDecoration: 'none', fontWeight: 600 }}
+                style={{ fontSize: 11.5, color: '#003399', textDecoration: 'none', fontWeight: 600 }}
               >
-                Open Official European Parliament Profile ↗
+                View Official European Parliament Record ↗
               </a>
             )}
           </div>
         );
       })()}
 
-      {/* Country Filter + Search + Reset Group */}
-      <div style={{ display: 'flex', gap: 6 }}>
+      {/* Filter Row */}
+      <div style={{ display: 'flex', gap: 8 }}>
         {selectedGroup !== 'ALL' && (
           <button
             type="button"
             onClick={() => setSelectedGroup('ALL')}
             style={{
-              fontSize: 11,
+              fontSize: 11.5,
               fontWeight: 700,
-              padding: '5px 9px',
+              padding: '6px 10px',
               borderRadius: 5,
-              background: '#1E293B',
-              border: '1px solid #475569',
-              color: '#F8FAFC',
+              background: '#EFF4FB',
+              border: '1px solid #BFDBFE',
+              color: '#003399',
               cursor: 'pointer',
               whiteSpace: 'nowrap',
             }}
@@ -401,12 +467,12 @@ export const ParliamentHemicycle: React.FC<Props> = ({
           onChange={(e) => setSelectedCountry(e.target.value)}
           style={{
             flex: 1,
-            fontSize: 11.5,
-            padding: '5px 8px',
-            borderRadius: 5,
-            background: '#0E131B',
-            color: '#E2E8F0',
-            border: '1px solid #334155',
+            fontSize: 12,
+            padding: '6px 9px',
+            borderRadius: 6,
+            background: '#FFFFFF',
+            color: '#0F172A',
+            border: '1px solid #CBD5E1',
           }}
         >
           <option value="ALL">All 27 EU Countries</option>
@@ -423,20 +489,21 @@ export const ParliamentHemicycle: React.FC<Props> = ({
           placeholder="Search MEP by name..."
           style={{
             flex: 1,
-            fontSize: 11.5,
-            padding: '5px 8px',
-            borderRadius: 5,
-            background: '#0E131B',
-            color: '#E2E8F0',
-            border: '1px solid #334155',
+            fontSize: 12,
+            padding: '6px 9px',
+            borderRadius: 6,
+            background: '#FFFFFF',
+            color: '#0F172A',
+            border: '1px solid #CBD5E1',
           }}
         />
       </div>
 
-      {/* Scrollable Compact MEP List */}
-      <div style={{ maxHeight: 150, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 4 }}>
+      {/* Scrollable Clean MEP List */}
+      <div style={{ maxHeight: 170, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 4 }}>
         {filteredMeps.slice(0, 45).map((m) => {
           const pal = EUROPE_ELECTS_COLORS[m.politicalGroup] || EUROPE_ELECTS_COLORS.NI;
+          const active = selectedMep?.id === m.id;
           return (
             <button
               key={m.id}
@@ -447,25 +514,25 @@ export const ParliamentHemicycle: React.FC<Props> = ({
                 justifyContent: 'space-between',
                 alignItems: 'center',
                 textAlign: 'left',
-                padding: '5px 9px',
-                borderRadius: 5,
-                background: selectedMep?.id === m.id ? '#1A2436' : '#0E131B',
-                border: '1px solid #263042',
-                color: '#E2E8F0',
+                padding: '6px 10px',
+                borderRadius: 6,
+                background: active ? '#EFF4FB' : '#FFFFFF',
+                border: active ? '1px solid #003399' : '1px solid #E2E8F0',
+                color: '#0F172A',
                 cursor: 'pointer',
-                fontSize: 11.5,
+                fontSize: 12,
               }}
             >
               <span style={{ fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                 {m.fullName}
               </span>
               <span style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
-                <span style={{ fontSize: 10, color: '#94A3B8', fontFamily: 'monospace' }}>{m.countryCode}</span>
+                <span style={{ fontSize: 10.5, color: '#64748B', fontFamily: 'monospace' }}>{m.countryCode}</span>
                 <span
                   style={{
                     fontSize: 9.5,
-                    fontWeight: 800,
-                    padding: '1px 6px',
+                    fontWeight: 700,
+                    padding: '2px 6px',
                     borderRadius: 3,
                     background: pal.fill,
                     color: m.politicalGroup === 'Renew' ? '#0F172A' : '#FFFFFF',

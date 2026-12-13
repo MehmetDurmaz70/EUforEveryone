@@ -1,11 +1,13 @@
 import { COUNTRY_BY_ISO3, COUNTRIES_GEO } from '../data/geoKeywords';
 import { POLITICAL_GROUPS } from '../data/institutions';
-import { LegislativeProcedure, MepMember, SourceHealth } from '../types';
+import { LegislativeProcedure, MepDetailedProfile, MepMember, SourceHealth } from '../types';
 
 const EP_MEPS_URL =
   'https://data.europarl.europa.eu/api/v2/meps/show-current?format=application%2Fld%2Bjson&limit=720';
 const EP_PROCEDURES_URL =
   'https://data.europarl.europa.eu/api/v2/procedures?format=application%2Fld%2Bjson&limit=15';
+
+const mepProfileCache = new Map<string, MepDetailedProfile>();
 
 function normalizeGroup(raw: string): string {
   const s = (raw || '').toLowerCase();
@@ -40,7 +42,7 @@ export async function fetchLiveMeps(): Promise<{ meps: MepMember[]; health: Sour
       signal: controller.signal,
       headers: {
         Accept: 'application/ld+json, application/json',
-        'User-Agent': 'EUforCitizens-MIS233/1.0',
+        'User-Agent': 'EUforCitizens-MIS233/2.0',
       },
     });
     clearTimeout(timer);
@@ -57,6 +59,7 @@ export async function fetchLiveMeps(): Promise<{ meps: MepMember[]; health: Sour
     }
 
     const meps: MepMember[] = rows.slice(0, 720).map((row: any, idx: number) => {
+      const numericId = String(row.identifier || row.id?.split('/').pop() || '');
       const fullName =
         row.label ||
         [row.givenName, row.familyName].filter(Boolean).join(' ') ||
@@ -72,23 +75,29 @@ export async function fetchLiveMeps(): Promise<{ meps: MepMember[]; health: Sour
       const resolvedCode = country.code === 'EU' ? COUNTRIES_GEO[idx % 27].iso3 : country.code;
       const resolvedName = country.code === 'EU' ? COUNTRIES_GEO[idx % 27].name : country.name;
       const cleanName = String(fullName).trim();
+      const photoUrl = /^\d+$/.test(numericId)
+        ? `https://www.europarl.europa.eu/mepphoto/${numericId}.jpg`
+        : undefined;
 
       return {
-        id: String(row.identifier || row.id || `ep-${idx}`),
+        id: numericId || `ep-${idx}`,
         fullName: cleanName,
         countryCode: resolvedCode,
         countryName: resolvedName,
         politicalGroup,
         role: 'Member of the European Parliament (10th Term, 2024–2029)',
-        bio: `Directly elected Member of the European Parliament representing ${resolvedName} inside the ${politicalGroup} parliamentary family. Participates in committee amendments, Plenary roll-call votes, and democratic oversight of the European Commission.`,
-        profileUrl: `https://www.europarl.europa.eu/meps/en/search/advanced?name=${encodeURIComponent(cleanName)}`,
+        photoUrl,
+        bio: `Directly elected Member of the European Parliament representing ${resolvedName} inside the ${politicalGroup} parliamentary family.`,
+        profileUrl: /^\d+$/.test(numericId)
+          ? `https://www.europarl.europa.eu/meps/en/${numericId}`
+          : `https://www.europarl.europa.eu/meps/en/search/advanced?name=${encodeURIComponent(cleanName)}`,
       };
     });
 
     return {
       meps,
       health: {
-        source: 'European Parliament Open Data v2 (MEPs)',
+        source: 'European Parliament Open Data v2 (MEPs + Photos)',
         institution: 'parliament',
         url: EP_MEPS_URL,
         status: 'live',
@@ -100,7 +109,7 @@ export async function fetchLiveMeps(): Promise<{ meps: MepMember[]; health: Sour
     return {
       meps: [],
       health: {
-        source: 'European Parliament Open Data v2 (MEPs)',
+        source: 'European Parliament Open Data v2 (MEPs + Photos)',
         institution: 'parliament',
         url: EP_MEPS_URL,
         status: 'fallback',
@@ -109,6 +118,110 @@ export async function fetchLiveMeps(): Promise<{ meps: MepMember[]; health: Sour
         error: err instanceof Error ? err.message : 'Unknown error',
       },
     };
+  }
+}
+
+/**
+ * Fetches rich on-demand MEP detail from EP Open Data v2 (birthplace, portrait, active years,
+ * committee & delegation memberships, parliamentary roles) so the client-side AI generates
+ * a genuine personalized MEP AI Insight!
+ */
+export async function fetchMepDetailedProfile(
+  mepId: string,
+  fallbackMember?: MepMember
+): Promise<MepDetailedProfile> {
+  if (mepProfileCache.has(mepId)) {
+    return mepProfileCache.get(mepId)!;
+  }
+
+  const baseProfile: MepDetailedProfile = {
+    id: mepId,
+    fullName: fallbackMember?.fullName || `MEP #${mepId}`,
+    countryCode: fallbackMember?.countryCode || 'EU',
+    countryName: fallbackMember?.countryName || 'EU Member State',
+    politicalGroup: fallbackMember?.politicalGroup || 'NI',
+    photoUrl:
+      fallbackMember?.photoUrl ||
+      (/^\d+$/.test(mepId) ? `https://www.europarl.europa.eu/mepphoto/${mepId}.jpg` : undefined),
+    profileUrl:
+      fallbackMember?.profileUrl ||
+      (/^\d+$/.test(mepId) ? `https://www.europarl.europa.eu/meps/en/${mepId}` : undefined),
+    totalMemberships: 0,
+    committeeRoles: 0,
+    delegationRoles: 0,
+    leadershipRoles: 0,
+    activeSinceYear: 2024,
+    recentRoles: [],
+    fetchedLive: false,
+  };
+
+  if (!/^\d+$/.test(mepId)) {
+    return baseProfile;
+  }
+
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 8000);
+    const res = await fetch(
+      `https://data.europarl.europa.eu/api/v2/meps/${mepId}?format=application%2Fld%2Bjson`,
+      {
+        signal: controller.signal,
+        headers: { Accept: 'application/ld+json', 'User-Agent': 'EUforCitizens-MIS233/2.0' },
+      }
+    );
+    clearTimeout(timer);
+    if (!res.ok) return baseProfile;
+    const json: any = await res.json();
+    const d = json?.data?.[0];
+    if (!d) return baseProfile;
+
+    const memberships: any[] = Array.isArray(d.hasMembership) ? d.hasMembership : [];
+    let committeeRoles = 0;
+    let delegationRoles = 0;
+    let leadershipRoles = 0;
+    let earliestYear = 2024;
+    const roleLabels = new Set<string>();
+
+    for (const m of memberships) {
+      const cls = String(m.membershipClassification || '').toUpperCase();
+      const role = String(m.role || '').split('/').pop() || '';
+      const start = String(m.memberDuring?.startDate || '');
+      if (start.length >= 4) {
+        const yr = Number(start.slice(0, 4));
+        if (yr >= 1979 && yr < earliestYear) earliestYear = yr;
+      }
+      if (cls.includes('COMMITTEE')) committeeRoles++;
+      if (cls.includes('DELEGATION')) delegationRoles++;
+      if (role.includes('CHAIR') || role.includes('PRESIDENT') || role.includes('QUAESTOR')) {
+        leadershipRoles++;
+        roleLabels.add(role.replace(/_/g, ' '));
+      }
+    }
+
+    const citizenship = d.citizenship ? normalizeCountry(String(d.citizenship)) : null;
+
+    const enriched: MepDetailedProfile = {
+      ...baseProfile,
+      fullName: String(d.label || baseProfile.fullName),
+      countryCode: citizenship && citizenship.code !== 'EU' ? citizenship.code : baseProfile.countryCode,
+      countryName: citizenship && citizenship.code !== 'EU' ? citizenship.name : baseProfile.countryName,
+      photoUrl: String(d.img || baseProfile.photoUrl || ''),
+      birthDate: d.bday ? String(d.bday) : undefined,
+      placeOfBirth: d.placeOfBirth ? String(d.placeOfBirth) : undefined,
+      homepage: Array.isArray(d.homepage) ? String(d.homepage[0]) : d.homepage ? String(d.homepage) : undefined,
+      totalMemberships: memberships.length,
+      committeeRoles,
+      delegationRoles,
+      leadershipRoles,
+      activeSinceYear: earliestYear,
+      recentRoles: Array.from(roleLabels).slice(0, 4),
+      fetchedLive: true,
+    };
+
+    mepProfileCache.set(mepId, enriched);
+    return enriched;
+  } catch {
+    return baseProfile;
   }
 }
 
@@ -124,7 +237,7 @@ export async function fetchLiveEpProcedures(): Promise<{
       signal: controller.signal,
       headers: {
         Accept: 'application/ld+json, application/json',
-        'User-Agent': 'EUforCitizens-MIS233/1.0',
+        'User-Agent': 'EUforCitizens-MIS233/2.0',
       },
     });
     clearTimeout(timer);
@@ -133,7 +246,6 @@ export async function fetchLiveEpProcedures(): Promise<{
     const json: any = await res.json();
     const rows: any[] = Array.isArray(json?.data) ? json.data : [];
 
-    // Only keep procedures with readable titles or clean procedure codes
     const procedures: LegislativeProcedure[] = rows
       .filter((r) => (r.process_title?.en || r.label) && (r.process_id || r.identifier))
       .slice(0, 5)
@@ -143,11 +255,14 @@ export async function fetchLiveEpProcedures(): Promise<{
         return {
           id: `live-proc-${idx}-${ref.replace(/[^a-z0-9]/gi, '')}`,
           reference: ref,
-          shortTitle: rawTitle.length > 68 ? `${rawTitle.slice(0, 65)}...` : rawTitle,
+          shortTitle: rawTitle.length > 70 ? `${rawTitle.slice(0, 67)}...` : rawTitle,
           title: rawTitle,
           policyArea: 'Economy & Trade',
           summary: `Active dossier registered in the European Parliament Legislative Observatory (${ref}).`,
-          citizenImpact: 'Currently under scrutiny by elected MEPs in committee before a full Plenary vote and Council negotiation.',
+          citizenImpact: 'Currently under scrutiny by elected MEPs in committee before Plenary vote and Council negotiation.',
+          proposedBy: 'European Commission',
+          leadCommittee: 'European Parliament Committee',
+          progressPercent: 33,
           lastUpdated: checkedAt,
           affectedCountries: ['FRA', 'DEU', 'NLD'],
           currentStage: 'ep_committee',
@@ -157,7 +272,7 @@ export async function fetchLiveEpProcedures(): Promise<{
             { key: 'ep_committee', label: 'EP Committee Review', institution: 'parliament', status: 'current', note: 'MEPs in the responsible committee are drafting amendments.' },
             { key: 'ep_plenary_1st', label: 'EP Plenary 1st Reading', institution: 'parliament', status: 'upcoming', note: 'Full 720-seat Parliament votes on amendments.' },
             { key: 'council_position', label: 'Council Position', institution: 'council', status: 'upcoming', note: '27 national ministers negotiate member-state position.' },
-            { key: 'trilogue_2nd', label: 'Trilogue Compromise', institution: 'joint', status: 'upcoming', note: 'Parliament, Council, and Commission agree final compromise.' },
+            { key: 'trilogue_2nd', label: 'Trilogue Compromise', institution: 'joint', status: 'upcoming', note: 'Parliament, Council, and Commission agree final text.' },
             { key: 'adopted', label: 'Adopted EU Law', institution: 'joint', status: 'upcoming', note: 'Published in the Official Journal of the European Union.' },
           ],
         };

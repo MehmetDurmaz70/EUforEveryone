@@ -1,6 +1,6 @@
-import React, { useEffect, useState } from 'react';
-import { BY_ISO3, INSTITUTION_COLORS, INSTITUTION_LABELS } from '../data/countryLookup';
-import { LegislativeProcedure } from '../types';
+import React, { useEffect, useMemo, useState } from 'react';
+import { BY_ISO3, INSTITUTION_LABELS } from '../data/countryLookup';
+import { LegislativeProcedure, OlpStageKey } from '../types';
 
 interface Props {
   procedures: LegislativeProcedure[];
@@ -9,48 +9,119 @@ interface Props {
   onSelectCountry: (iso3: string, name: string) => void;
 }
 
+const STAGE_PROGRESS: Record<OlpStageKey, number> = {
+  commission_proposal: 17,
+  ep_committee: 33,
+  ep_plenary_1st: 50,
+  council_position: 67,
+  trilogue_2nd: 83,
+  adopted: 100,
+};
+
 export const OlpProcedureTracker: React.FC<Props> = ({
   procedures,
   initialProcedureId,
   fullWidth = false,
   onSelectCountry,
 }) => {
-  const [selectedId, setSelectedId] = useState<string>(
-    initialProcedureId || procedures[0]?.id || ''
-  );
+  const [statusFilter, setStatusFilter] = useState<'all' | 'completed' | 'active'>('all');
+  const [yearFilter, setYearFilter] = useState<string>('All');
+  const [selectedId, setSelectedId] = useState<string>(initialProcedureId || procedures[0]?.id || '');
 
   useEffect(() => {
-    if (initialProcedureId) {
-      setSelectedId(initialProcedureId);
-    }
+    if (initialProcedureId) setSelectedId(initialProcedureId);
   }, [initialProcedureId]);
 
-  const selected = procedures.find((p) => p.id === selectedId) || procedures[0];
+  const getPct = (p: LegislativeProcedure) => p.progressPercent ?? STAGE_PROGRESS[p.currentStage] ?? 50;
+  const getYear = (p: LegislativeProcedure) => {
+    const raw = p.voteResult?.date || p.lastUpdated || '';
+    const yr = raw.slice(0, 4);
+    return /^\d{4}$/.test(yr) ? yr : '2026';
+  };
 
-  if (!selected) {
-    return <div style={{ fontSize: 12, color: '#94A3B8' }}>No legislative procedures loaded.</div>;
-  }
+  const availableYears = useMemo(() => {
+    const set = new Set<string>();
+    for (const p of procedures) set.add(getYear(p));
+    return ['All', ...Array.from(set).sort((a, b) => Number(b) - Number(a))];
+  }, [procedures]);
 
-  const vr = selected.voteResult;
-  const totalVotes = vr ? Math.max(1, vr.totalFor + vr.totalAgainst + vr.totalAbstain) : 1;
+  const filteredProcs = useMemo(() => {
+    return procedures.filter((p) => {
+      const pct = getPct(p);
+      if (statusFilter === 'completed' && pct !== 100) return false;
+      if (statusFilter === 'active' && pct === 100) return false;
+      if (yearFilter !== 'All' && getYear(p) !== yearFilter) return false;
+      return true;
+    });
+  }, [procedures, statusFilter, yearFilter]);
+
+  const selected = filteredProcs.find((p) => p.id === selectedId) || filteredProcs[0];
 
   const listColumn = (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-      <div style={{ fontSize: 10.5, fontWeight: 700, color: '#94A3B8', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
-        Tracked EU Laws &amp; Votes ({procedures.length})
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
+        <div style={{ fontSize: 12, fontWeight: 700, color: '#0F172A' }}>
+          EU Laws &amp; Plenary Votes ({filteredProcs.length})
+        </div>
+        <div style={{ display: 'flex', gap: 4 }}>
+          {(['all', 'completed', 'active'] as const).map((s) => (
+            <button
+              key={s}
+              type="button"
+              onClick={() => setStatusFilter(s)}
+              style={{
+                fontSize: 10.5,
+                fontWeight: 700,
+                padding: '3px 8px',
+                borderRadius: 4,
+                cursor: 'pointer',
+                background: statusFilter === s ? '#003399' : '#FFFFFF',
+                border: statusFilter === s ? '1px solid #003399' : '1px solid #CBD5E1',
+                color: statusFilter === s ? '#FFFFFF' : '#334155',
+              }}
+            >
+              {s === 'all' ? 'All' : s === 'completed' ? 'Completed' : 'In Progress'}
+            </button>
+          ))}
+        </div>
       </div>
+
+      {/* Year Filter Row */}
+      <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
+        {availableYears.map((yr) => (
+          <button
+            key={yr}
+            type="button"
+            onClick={() => setYearFilter(yr)}
+            style={{
+              fontSize: 10.5,
+              fontWeight: 600,
+              padding: '3px 8px',
+              borderRadius: 4,
+              cursor: 'pointer',
+              background: yearFilter === yr ? '#EFF4FB' : '#FFFFFF',
+              border: yearFilter === yr ? '1px solid #003399' : '1px solid #E2E8F0',
+              color: yearFilter === yr ? '#003399' : '#475569',
+            }}
+          >
+            {yr === 'All' ? 'All Years' : yr}
+          </button>
+        ))}
+      </div>
+
       <div
         style={{
           display: 'flex',
           flexDirection: 'column',
-          gap: 5,
-          maxHeight: fullWidth ? 560 : 160,
+          gap: 6,
+          maxHeight: fullWidth ? 540 : 170,
           overflowY: 'auto',
           paddingRight: 2,
         }}
       >
-        {procedures.map((proc) => {
-          const active = proc.id === selected.id;
+        {filteredProcs.map((proc) => {
+          const active = proc.id === selected?.id;
+          const pct = getPct(proc);
           return (
             <button
               key={proc.id}
@@ -58,26 +129,26 @@ export const OlpProcedureTracker: React.FC<Props> = ({
               onClick={() => setSelectedId(proc.id)}
               style={{
                 textAlign: 'left',
-                padding: '8px 10px',
-                borderRadius: 6,
+                padding: '9px 11px',
+                borderRadius: 7,
                 cursor: 'pointer',
-                background: active ? '#1A2436' : '#141A24',
-                border: active ? '1px solid #2563EB' : '1px solid #263042',
-                borderLeft: active ? '4px solid #2563EB' : '4px solid transparent',
-                color: '#F1F5F9',
+                background: active ? '#EFF4FB' : '#FFFFFF',
+                border: active ? '1px solid #003399' : '1px solid #E2E8F0',
+                color: '#0F172A',
               }}
             >
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
-                <span style={{ fontSize: 12, fontWeight: 700 }}>{proc.shortTitle}</span>
-                <span style={{ fontSize: 9.5, fontFamily: 'monospace', color: '#94A3B8', flexShrink: 0 }}>
-                  {proc.reference}
+                <span style={{ fontSize: 12.5, fontWeight: 700 }}>{proc.shortTitle}</span>
+                <span style={{ fontSize: 10.5, fontFamily: 'monospace', fontWeight: 800, color: pct === 100 ? '#059669' : '#003399', flexShrink: 0 }}>
+                  {pct}%
                 </span>
               </div>
-              <div style={{ fontSize: 10.5, color: '#94A3B8', marginTop: 3, display: 'flex', justifyContent: 'space-between' }}>
-                <span>{proc.policyArea}</span>
-                <span style={{ color: proc.currentStage === 'adopted' ? '#34D399' : '#FBBF24', fontWeight: 600 }}>
-                  {proc.currentStage.replace(/_/g, ' ')}
-                </span>
+              <div style={{ fontSize: 10.5, color: '#64748B', marginTop: 3, display: 'flex', justifyContent: 'space-between' }}>
+                <span>{proc.policyArea} · {getYear(proc)}</span>
+                <span style={{ fontFamily: 'monospace' }}>{proc.reference}</span>
+              </div>
+              <div style={{ height: 4, borderRadius: 2, background: '#E2E8F0', overflow: 'hidden', marginTop: 5 }}>
+                <div style={{ width: `${pct}%`, height: '100%', background: pct === 100 ? '#059669' : '#003399' }} />
               </div>
             </button>
           );
@@ -86,117 +157,78 @@ export const OlpProcedureTracker: React.FC<Props> = ({
     </div>
   );
 
-  const detailColumn = (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-      {/* Law Summary & Citizen Impact */}
-      <div
-        style={{
-          background: '#141A24',
-          border: '1px solid #263042',
-          borderRadius: 6,
-          padding: 12,
-        }}
-      >
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 }}>
-          <div style={{ fontSize: fullWidth ? 18 : 14, fontWeight: 700, color: '#F8FAFC', fontFamily: 'Georgia, serif' }}>
-            {selected.shortTitle}
-          </div>
-          <span
-            style={{
-              fontSize: 10.5,
-              fontFamily: 'monospace',
-              padding: '2px 7px',
-              borderRadius: 4,
-              background: '#1E293B',
-              border: '1px solid #334155',
-              color: '#93C5FD',
-              flexShrink: 0,
-            }}
-          >
-            {selected.reference}
-          </span>
-        </div>
+  const detailColumn = selected ? (() => {
+    const vr = selected.voteResult;
+    const totalVotes = vr ? Math.max(1, vr.totalFor + vr.totalAgainst + vr.totalAbstain) : 1;
+    const pct = getPct(selected);
 
-        <p style={{ fontSize: 12, color: '#CBD5E1', lineHeight: 1.5, margin: '8px 0' }}>
-          {selected.summary}
-        </p>
-
-        {/* Visual Progress Percentage + Drafters Metadata */}
-        <div
-          style={{
-            background: '#0E131B',
-            border: '1px solid #263042',
-            borderRadius: 5,
-            padding: '9px 11px',
-            marginBottom: 8,
-            display: 'flex',
-            flexDirection: 'column',
-            gap: 6,
-          }}
-        >
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <span style={{ fontSize: 10.5, fontWeight: 700, color: '#94A3B8', textTransform: 'uppercase' }}>
-              Roadmap Progress
-            </span>
-            <span style={{ fontSize: 12, fontFamily: 'monospace', fontWeight: 800, color: (selected.progressPercent ?? 50) === 100 ? '#34D399' : '#60A5FA' }}>
-              {selected.progressPercent ?? (selected.currentStage === 'adopted' ? 100 : 50)}% Complete
-            </span>
-          </div>
-          <div style={{ height: 7, borderRadius: 4, background: '#1E293B', overflow: 'hidden' }}>
-            <div
+    return (
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+        <div style={{ background: '#FFFFFF', border: '1px solid #E2E8F0', borderRadius: 8, padding: 16 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10 }}>
+            <div style={{ fontSize: fullWidth ? 20 : 15, fontWeight: 700, color: '#0F172A', fontFamily: 'Georgia, serif' }}>
+              {selected.shortTitle}
+            </div>
+            <span
               style={{
-                width: `${selected.progressPercent ?? (selected.currentStage === 'adopted' ? 100 : 50)}%`,
-                height: '100%',
-                background: (selected.progressPercent ?? 50) === 100 ? '#10B981' : '#2563EB',
+                fontSize: 11,
+                fontFamily: 'monospace',
+                padding: '3px 8px',
+                borderRadius: 4,
+                background: '#F1F5F9',
+                border: '1px solid #CBD5E1',
+                color: '#003399',
+                fontWeight: 700,
+                flexShrink: 0,
               }}
-            />
+            >
+              {selected.reference}
+            </span>
           </div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 6, fontSize: 11, marginTop: 2 }}>
-            <div>
-              <strong style={{ color: '#93C5FD' }}>Proposed by:</strong>{' '}
-              <span style={{ color: '#E2E8F0' }}>{selected.proposedBy || 'European Commission'}</span>
-            </div>
-            {selected.leadCommittee && (
-              <div>
-                <strong style={{ color: '#C084FC' }}>Lead Committee:</strong>{' '}
-                <span style={{ color: '#E2E8F0' }}>{selected.leadCommittee}</span>
-              </div>
-            )}
-            {selected.rapporteurs && (
-              <div>
-                <strong style={{ color: '#FCD34D' }}>Rapporteurs:</strong>{' '}
-                <span style={{ color: '#E2E8F0' }}>{selected.rapporteurs}</span>
-              </div>
-            )}
-          </div>
-          {selected.voteHeadline && (
-            <div style={{ fontSize: 11, color: '#CBD5E1', borderTop: '1px solid #1E293B', paddingTop: 5 }}>
-              <strong style={{ color: '#34D399' }}>Vote Summary:</strong> {selected.voteHeadline}
-            </div>
-          )}
-        </div>
 
-        {selected.citizenImpact && (
+          <p style={{ fontSize: 13, color: '#334155', lineHeight: 1.55, margin: '10px 0' }}>
+            {selected.summary}
+          </p>
+
+          {/* Progress & Drafters */}
           <div
             style={{
-              background: '#0E131B',
-              borderLeft: '3px solid #2563EB',
-              padding: '7px 10px',
-              borderRadius: 4,
-              fontSize: 11.5,
-              color: '#E2E8F0',
-              marginBottom: 8,
+              background: '#F7F9FC',
+              border: '1px solid #E2E8F0',
+              borderRadius: 7,
+              padding: 12,
+              marginBottom: 10,
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 8,
             }}
           >
-            <strong style={{ color: '#60A5FA' }}>What this means for citizens: </strong>
-            {selected.citizenImpact}
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <span style={{ fontSize: 11, fontWeight: 700, color: '#475569', textTransform: 'uppercase' }}>
+                Legislative Roadmap Progress
+              </span>
+              <span style={{ fontSize: 12.5, fontFamily: 'monospace', fontWeight: 800, color: pct === 100 ? '#059669' : '#003399' }}>
+                {pct}% {pct === 100 ? '· Completed EU Law' : '· In Progress'}
+              </span>
+            </div>
+            <div style={{ height: 7, borderRadius: 4, background: '#E2E8F0', overflow: 'hidden' }}>
+              <div style={{ width: `${pct}%`, height: '100%', background: pct === 100 ? '#059669' : '#003399' }} />
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 8, fontSize: 12, color: '#1E293B' }}>
+              <div><strong style={{ color: '#003399' }}>Proposed by:</strong> {selected.proposedBy || 'European Commission'}</div>
+              {selected.leadCommittee && <div><strong>Lead Committee:</strong> {selected.leadCommittee}</div>}
+              {selected.rapporteurs && <div><strong>Rapporteurs:</strong> {selected.rapporteurs}</div>}
+            </div>
+            {selected.citizenImpact && (
+              <div style={{ fontSize: 12, color: '#1E293B', borderTop: '1px solid #E2E8F0', paddingTop: 7 }}>
+                <strong style={{ color: '#003399' }}>Why this matters to citizens:</strong> {selected.citizenImpact}
+              </div>
+            )}
           </div>
-        )}
 
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
-          {selected.affectedCountries.length > 0 && (
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, alignItems: 'center' }}>
-              <span style={{ fontSize: 10.5, color: '#94A3B8' }}>Key countries:</span>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5, alignItems: 'center' }}>
+              <span style={{ fontSize: 11, color: '#64748B' }}>Key countries:</span>
               {selected.affectedCountries.map((iso3) => {
                 const meta = BY_ISO3.get(iso3);
                 return (
@@ -205,12 +237,13 @@ export const OlpProcedureTracker: React.FC<Props> = ({
                     type="button"
                     onClick={() => onSelectCountry(iso3, meta?.name || iso3)}
                     style={{
-                      fontSize: 10.5,
-                      padding: '2px 7px',
+                      fontSize: 11,
+                      padding: '2px 8px',
                       borderRadius: 4,
-                      background: '#1E293B',
-                      border: '1px solid #334155',
-                      color: '#93C5FD',
+                      background: '#F8FAFC',
+                      border: '1px solid #CBD5E1',
+                      color: '#003399',
+                      fontWeight: 600,
                       cursor: 'pointer',
                     }}
                   >
@@ -219,162 +252,128 @@ export const OlpProcedureTracker: React.FC<Props> = ({
                 );
               })}
             </div>
-          )}
-
-          <a
-            href={selected.officialUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            style={{ fontSize: 11, color: '#60A5FA', textDecoration: 'none', fontWeight: 600 }}
-          >
-            Official EP Observatory / Vote Record ↗
-          </a>
+            <a
+              href={selected.officialUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              style={{ fontSize: 11.5, color: '#003399', textDecoration: 'none', fontWeight: 700 }}
+            >
+              Official EP Observatory / Vote Record ↗
+            </a>
+          </div>
         </div>
-      </div>
 
-      {/* Visual 6-Stage OLP Journey Timeline */}
-      <div
-        style={{
-          background: '#141A24',
-          border: '1px solid #263042',
-          borderRadius: 6,
-          padding: 12,
-        }}
-      >
-        <div style={{ fontSize: 11, fontWeight: 700, color: '#94A3B8', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 8 }}>
-          Legislative Journey (Where It Started → Where It Moved)
-        </div>
-        <div
-          style={{
-            display: 'grid',
-            gridTemplateColumns: fullWidth ? 'repeat(auto-fit, minmax(220px, 1fr))' : '1fr',
-            gap: 8,
-          }}
-        >
-          {selected.stages.map((st, idx) => {
-            const instColor = INSTITUTION_COLORS[st.institution] || '#0891B2';
-            const dotColor =
-              st.status === 'completed' ? '#059669' : st.status === 'current' ? '#D97706' : '#475569';
-            return (
-              <div
-                key={st.key}
-                style={{
-                  display: 'flex',
-                  gap: 8,
-                  padding: '8px 9px',
-                  borderRadius: 5,
-                  background: st.status === 'current' ? 'rgba(217,119,6,0.12)' : '#0E131B',
-                  border: st.status === 'current' ? '1px solid #D97706' : '1px solid #263042',
-                }}
-              >
+        {/* 6-Stage Journey */}
+        <div style={{ background: '#FFFFFF', border: '1px solid #E2E8F0', borderRadius: 8, padding: 14 }}>
+          <div style={{ fontSize: 11.5, fontWeight: 700, color: '#475569', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 10 }}>
+            Step-by-Step Institutional Journey
+          </div>
+          <div style={{ display: 'grid', gridTemplateColumns: fullWidth ? 'repeat(auto-fit, minmax(210px, 1fr))' : '1fr', gap: 8 }}>
+            {selected.stages.map((st, idx) => {
+              const dotColor = st.status === 'completed' ? '#059669' : st.status === 'current' ? '#D97706' : '#CBD5E1';
+              return (
                 <div
+                  key={st.key}
                   style={{
-                    width: 20,
-                    height: 20,
-                    borderRadius: '50%',
-                    background: dotColor,
-                    color: '#FFFFFF',
-                    fontSize: 10.5,
-                    fontWeight: 800,
                     display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    flexShrink: 0,
+                    gap: 8,
+                    padding: '9px 10px',
+                    borderRadius: 6,
+                    background: st.status === 'current' ? '#FFFBEB' : '#F8FAFC',
+                    border: st.status === 'current' ? '1px solid #F59E0B' : '1px solid #E2E8F0',
                   }}
                 >
-                  {st.status === 'completed' ? '✓' : idx + 1}
-                </div>
-                <div style={{ flex: 1 }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 4 }}>
-                    <span style={{ fontSize: 11.5, fontWeight: 700, color: '#F1F5F9' }}>{st.label}</span>
-                    <span
-                      style={{
-                        fontSize: 9.5,
-                        fontWeight: 700,
-                        padding: '1px 5px',
-                        borderRadius: 3,
-                        background: `${instColor}26`,
-                        color: instColor,
-                      }}
-                    >
-                      {INSTITUTION_LABELS[st.institution] || st.institution}
-                    </span>
+                  <div
+                    style={{
+                      width: 20,
+                      height: 20,
+                      borderRadius: '50%',
+                      background: dotColor,
+                      color: st.status === 'upcoming' ? '#475569' : '#FFFFFF',
+                      fontSize: 10.5,
+                      fontWeight: 800,
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      flexShrink: 0,
+                    }}
+                  >
+                    {st.status === 'completed' ? '✓' : idx + 1}
                   </div>
-                  <div style={{ fontSize: 11, color: '#94A3B8', marginTop: 3, lineHeight: 1.4 }}>{st.note}</div>
-                  {st.date && (
-                    <div style={{ fontSize: 9.5, fontFamily: 'monospace', color: '#64748B', marginTop: 3 }}>
-                      {st.date}
+                  <div style={{ flex: 1 }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 4 }}>
+                      <span style={{ fontSize: 12, fontWeight: 700, color: '#0F172A' }}>{st.label}</span>
+                      <span style={{ fontSize: 9.5, fontWeight: 700, color: '#475569' }}>
+                        {INSTITUTION_LABELS[st.institution] || st.institution}
+                      </span>
                     </div>
-                  )}
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* Roll-Call Vote Breakdown */}
-      {vr && (
-        <div
-          style={{
-            background: '#141A24',
-            border: '1px solid #263042',
-            borderRadius: 6,
-            padding: 12,
-          }}
-        >
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-            <span style={{ fontSize: 12, fontWeight: 700, color: '#F8FAFC' }}>
-              Parliament Plenary Roll-Call Vote ({vr.date})
-            </span>
-            <span
-              style={{
-                fontSize: 10,
-                fontWeight: 700,
-                padding: '2px 8px',
-                borderRadius: 4,
-                background: vr.passed ? 'rgba(5,150,105,0.22)' : 'rgba(220,38,38,0.22)',
-                color: vr.passed ? '#34D399' : '#F87171',
-              }}
-            >
-              {vr.passed ? 'PASSED' : 'REJECTED'}
-            </span>
-          </div>
-
-          <div style={{ display: 'flex', height: 10, borderRadius: 4, overflow: 'hidden', marginBottom: 6 }}>
-            <div style={{ width: `${(vr.totalFor / totalVotes) * 100}%`, background: '#059669' }} />
-            <div style={{ width: `${(vr.totalAgainst / totalVotes) * 100}%`, background: '#DC2626' }} />
-            <div style={{ width: `${(vr.totalAbstain / totalVotes) * 100}%`, background: '#64748B' }} />
-          </div>
-
-          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, fontFamily: 'monospace', marginBottom: 10 }}>
-            <span style={{ color: '#34D399' }}>For: {vr.totalFor} ({Math.round((vr.totalFor / totalVotes) * 100)}%)</span>
-            <span style={{ color: '#F87171' }}>Against: {vr.totalAgainst}</span>
-            <span style={{ color: '#94A3B8' }}>Abstain: {vr.totalAbstain}</span>
-          </div>
-
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
-            {vr.byGroup.map((g) => {
-              const gTot = Math.max(1, g.forVotes + g.againstVotes + g.abstentions);
-              return (
-                <div key={g.group} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 11 }}>
-                  <span style={{ width: 74, fontWeight: 700, color: g.color }}>{g.group}</span>
-                  <div style={{ flex: 1, display: 'flex', height: 8, borderRadius: 3, overflow: 'hidden', background: '#1E293B' }}>
-                    <div style={{ width: `${(g.forVotes / gTot) * 100}%`, background: '#059669' }} />
-                    <div style={{ width: `${(g.againstVotes / gTot) * 100}%`, background: '#DC2626' }} />
-                    <div style={{ width: `${(g.abstentions / gTot) * 100}%`, background: '#64748B' }} />
+                    <div style={{ fontSize: 11, color: '#475569', marginTop: 3, lineHeight: 1.4 }}>{st.note}</div>
+                    {st.date && <div style={{ fontSize: 10, fontFamily: 'monospace', color: '#64748B', marginTop: 3 }}>{st.date}</div>}
                   </div>
-                  <span style={{ width: 72, textAlign: 'right', fontFamily: 'monospace', fontSize: 10.5, color: '#CBD5E1' }}>
-                    {g.forVotes}/{g.againstVotes}/{g.abstentions}
-                  </span>
                 </div>
               );
             })}
           </div>
-          <div style={{ fontSize: 10, color: '#64748B', marginTop: 6 }}>Source: {vr.source}</div>
         </div>
-      )}
-    </div>
+
+        {/* Roll-Call Votes */}
+        {vr && (
+          <div style={{ background: '#FFFFFF', border: '1px solid #E2E8F0', borderRadius: 8, padding: 14 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+              <span style={{ fontSize: 13, fontWeight: 700, color: '#0F172A' }}>
+                Parliament Plenary Roll-Call Vote ({vr.date})
+              </span>
+              <span
+                style={{
+                  fontSize: 10.5,
+                  fontWeight: 700,
+                  padding: '2px 8px',
+                  borderRadius: 4,
+                  background: vr.passed ? '#ECFDF5' : '#FEF2F2',
+                  color: vr.passed ? '#065F46' : '#991B1B',
+                  border: vr.passed ? '1px solid #A7F3D0' : '1px solid #FECACA',
+                }}
+              >
+                {vr.passed ? 'ADOPTED' : 'REJECTED'}
+              </span>
+            </div>
+
+            <div style={{ display: 'flex', height: 10, borderRadius: 4, overflow: 'hidden', marginBottom: 6 }}>
+              <div style={{ width: `${(vr.totalFor / totalVotes) * 100}%`, background: '#059669' }} />
+              <div style={{ width: `${(vr.totalAgainst / totalVotes) * 100}%`, background: '#DC2626' }} />
+              <div style={{ width: `${(vr.totalAbstain / totalVotes) * 100}%`, background: '#94A3B8' }} />
+            </div>
+
+            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11.5, fontFamily: 'monospace', marginBottom: 10 }}>
+              <span style={{ color: '#059669', fontWeight: 700 }}>For: {vr.totalFor} ({Math.round((vr.totalFor / totalVotes) * 100)}%)</span>
+              <span style={{ color: '#DC2626', fontWeight: 700 }}>Against: {vr.totalAgainst}</span>
+              <span style={{ color: '#64748B' }}>Abstain: {vr.totalAbstain}</span>
+            </div>
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+              {vr.byGroup.map((g) => {
+                const gTot = Math.max(1, g.forVotes + g.againstVotes + g.abstentions);
+                return (
+                  <div key={g.group} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 11.5 }}>
+                    <span style={{ width: 78, fontWeight: 700, color: '#0F172A' }}>{g.group}</span>
+                    <div style={{ flex: 1, display: 'flex', height: 8, borderRadius: 3, overflow: 'hidden', background: '#E2E8F0' }}>
+                      <div style={{ width: `${(g.forVotes / gTot) * 100}%`, background: '#059669' }} />
+                      <div style={{ width: `${(g.againstVotes / gTot) * 100}%`, background: '#DC2626' }} />
+                      <div style={{ width: `${(g.abstentions / gTot) * 100}%`, background: '#94A3B8' }} />
+                    </div>
+                    <span style={{ width: 74, textAlign: 'right', fontFamily: 'monospace', fontSize: 11, color: '#475569' }}>
+                      {g.forVotes}/{g.againstVotes}/{g.abstentions}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+      </div>
+    );
+  })() : (
+    <div style={{ fontSize: 13, color: '#64748B', padding: 20 }}>No laws match the selected filter.</div>
   );
 
   if (fullWidth) {
@@ -383,11 +382,11 @@ export const OlpProcedureTracker: React.FC<Props> = ({
         style={{
           height: '100%',
           overflowY: 'auto',
-          padding: '62px 20px 24px',
-          background: '#0E131B',
+          padding: '66px 24px 28px',
+          background: '#F7F9FC',
           display: 'grid',
-          gridTemplateColumns: 'minmax(280px, 0.9fr) minmax(380px, 1.5fr)',
-          gap: 16,
+          gridTemplateColumns: 'minmax(290px, 0.9fr) minmax(400px, 1.5fr)',
+          gap: 20,
           alignItems: 'start',
         }}
       >

@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { BY_ISO3, INSTITUTION_COLORS, INSTITUTION_LABELS } from '../data/countryLookup';
+import { BY_ISO3 } from '../data/countryLookup';
 import { LegislativeProcedure, OlpStageKey } from '../types';
 
 interface Props {
@@ -35,94 +35,96 @@ export const LeftLawRoadmapDrawer: React.FC<Props> = ({
   onSelectCountry,
   onOpenFullLawsTab,
 }) => {
+  const [statusFilter, setStatusFilter] = useState<'all' | 'completed' | 'active'>('all');
   const [selectedId, setSelectedId] = useState<string>(procedures[0]?.id || '');
 
-  const selected = useMemo(
-    () => procedures.find((p) => p.id === selectedId) || procedures[0] || null,
-    [procedures, selectedId]
-  );
+  const getPct = (p: LegislativeProcedure) => p.progressPercent ?? STAGE_PROGRESS[p.currentStage] ?? 50;
 
-  const getPct = (p: LegislativeProcedure) => p.progressPercent ?? STAGE_PROGRESS[p.currentStage] ?? 33;
+  const visibleProcedures = useMemo(() => {
+    if (statusFilter === 'completed') return procedures.filter((p) => getPct(p) === 100);
+    if (statusFilter === 'active') return procedures.filter((p) => getPct(p) < 100);
+    return procedures;
+  }, [procedures, statusFilter]);
+
+  const selected = useMemo(
+    () => visibleProcedures.find((p) => p.id === selectedId) || visibleProcedures[0] || null,
+    [visibleProcedures, selectedId]
+  );
 
   return (
     <>
-      {/* Sleek Left Edge Toggle Handle (Always accessible on Global Map) */}
+      {/* Clean White Left-Edge Toggle Handle */}
       <button
         type="button"
         onClick={onToggle}
-        title={open ? 'Hide Active Laws Roadmap' : 'Slide open Active EU Laws & Roadmap'}
         style={{
           position: 'absolute',
-          top: 96,
-          left: open ? 392 : 14,
+          top: 64,
+          left: open ? 404 : 16,
           zIndex: 19,
-          padding: '7px 11px',
+          padding: '7px 12px',
           borderRadius: 6,
-          background: open ? '#1E293B' : '#141A24',
-          border: '1px solid #3B82F6',
-          color: '#F8FAFC',
-          fontSize: 11.5,
+          background: '#FFFFFF',
+          border: '1px solid #003399',
+          color: '#003399',
+          fontSize: 12,
           fontWeight: 700,
           cursor: 'pointer',
-          boxShadow: '0 6px 18px rgba(0,0,0,0.45)',
+          boxShadow: '0 4px 14px rgba(15,23,42,0.12)',
           transition: 'left 0.22s ease',
-          display: 'flex',
-          alignItems: 'center',
-          gap: 6,
         }}
       >
-        <span>{open ? '◀ Hide Roadmap' : `▶ Laws Roadmap (${procedures.length})`}</span>
+        {open ? '◀ Hide Laws' : `▶ Laws Roadmap (${procedures.length})`}
       </button>
 
-      {/* Left Sliding Law Roadmap Drawer */}
+      {/* Clean White Left-Sliding Drawer */}
       <div
         style={{
           position: 'absolute',
-          top: 52,
-          left: open ? 12 : -400,
-          bottom: 56,
-          width: 374,
-          maxWidth: 'calc(100% - 24px)',
-          background: '#11161F',
-          border: '1px solid #2A3444',
-          borderRadius: 8,
+          top: 56,
+          left: open ? 14 : -410,
+          bottom: 58,
+          width: 382,
+          maxWidth: 'calc(100% - 28px)',
+          background: '#FFFFFF',
+          border: '1px solid #CBD5E1',
+          borderRadius: 10,
           zIndex: 18,
           display: 'flex',
           flexDirection: 'column',
-          boxShadow: '0 14px 36px rgba(0,0,0,0.55)',
+          boxShadow: '0 12px 32px rgba(15,23,42,0.14)',
           transition: 'left 0.22s ease',
           overflow: 'hidden',
         }}
       >
-        {/* Header */}
         <div
           style={{
-            padding: '10px 13px',
-            background: '#141A24',
-            borderBottom: '1px solid #263042',
+            padding: '12px 14px',
+            background: '#F7F9FC',
+            borderBottom: '1px solid #E2E8F0',
             display: 'flex',
             justifyContent: 'space-between',
             alignItems: 'center',
           }}
         >
           <div>
-            <div style={{ fontSize: 14, fontWeight: 700, fontFamily: 'Georgia, serif', color: '#F8FAFC' }}>
-              Active EU Laws &amp; Roadmap
+            <div style={{ fontSize: 14.5, fontWeight: 700, fontFamily: 'Georgia, serif', color: '#0F172A' }}>
+              EU Laws &amp; Progress Roadmap
             </div>
-            <div style={{ fontSize: 10, color: '#94A3B8' }}>
-              Click any bill to see drafters, % progress &amp; votes
+            <div style={{ fontSize: 11, color: '#64748B' }}>
+              Synced with selected Grafana time range
             </div>
           </div>
           <button
             type="button"
             onClick={onToggle}
             style={{
-              width: 24,
-              height: 24,
-              borderRadius: 4,
-              border: '1px solid #334155',
-              background: '#1E293B',
-              color: '#CBD5E1',
+              width: 26,
+              height: 26,
+              borderRadius: 5,
+              border: '1px solid #CBD5E1',
+              background: '#FFFFFF',
+              color: '#334155',
               cursor: 'pointer',
               fontWeight: 700,
             }}
@@ -131,11 +133,40 @@ export const LeftLawRoadmapDrawer: React.FC<Props> = ({
           </button>
         </div>
 
+        {/* Status Filter Pills */}
+        <div style={{ display: 'flex', gap: 5, padding: '8px 12px', borderBottom: '1px solid #E2E8F0', background: '#FFFFFF' }}>
+          {(
+            [
+              { id: 'all', label: `All (${procedures.length})` },
+              { id: 'completed', label: `Completed (${procedures.filter((p) => getPct(p) === 100).length})` },
+              { id: 'active', label: `In Progress (${procedures.filter((p) => getPct(p) < 100).length})` },
+            ] as const
+          ).map((f) => (
+            <button
+              key={f.id}
+              type="button"
+              onClick={() => setStatusFilter(f.id)}
+              style={{
+                flex: 1,
+                fontSize: 10.5,
+                fontWeight: 700,
+                padding: '4px 6px',
+                borderRadius: 5,
+                cursor: 'pointer',
+                background: statusFilter === f.id ? '#003399' : '#F8FAFC',
+                border: statusFilter === f.id ? '1px solid #003399' : '1px solid #E2E8F0',
+                color: statusFilter === f.id ? '#FFFFFF' : '#334155',
+              }}
+            >
+              {f.label}
+            </button>
+          ))}
+        </div>
+
         {/* Body */}
         <div style={{ flex: 1, overflowY: 'auto', padding: '10px 12px', display: 'flex', flexDirection: 'column', gap: 10 }}>
-          {/* Compact Law List with % Progress Bars */}
           <div style={{ display: 'flex', flexDirection: 'column', gap: 5, maxHeight: 175, overflowY: 'auto' }}>
-            {procedures.map((proc) => {
+            {visibleProcedures.map((proc) => {
               const pct = getPct(proc);
               const isSelected = selected?.id === proc.id;
               return (
@@ -145,36 +176,36 @@ export const LeftLawRoadmapDrawer: React.FC<Props> = ({
                   onClick={() => setSelectedId(proc.id)}
                   style={{
                     textAlign: 'left',
-                    padding: '7px 9px',
+                    padding: '8px 10px',
                     borderRadius: 6,
                     cursor: 'pointer',
-                    background: isSelected ? '#1A2436' : '#141A24',
-                    border: isSelected ? '1px solid #3B82F6' : '1px solid #263042',
-                    color: '#F8FAFC',
+                    background: isSelected ? '#EFF4FB' : '#FFFFFF',
+                    border: isSelected ? '1px solid #003399' : '1px solid #E2E8F0',
+                    color: '#0F172A',
                   }}
                 >
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
-                    <span style={{ fontSize: 11.5, fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                    <span style={{ fontSize: 12, fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                       {proc.shortTitle}
                     </span>
                     <span
                       style={{
-                        fontSize: 10,
+                        fontSize: 10.5,
                         fontFamily: 'monospace',
                         fontWeight: 800,
-                        color: pct === 100 ? '#34D399' : '#FBBF24',
+                        color: pct === 100 ? '#059669' : '#003399',
                         flexShrink: 0,
                       }}
                     >
                       {pct}%
                     </span>
                   </div>
-                  <div style={{ height: 4, borderRadius: 2, background: '#0E131B', overflow: 'hidden', marginTop: 5 }}>
+                  <div style={{ height: 4, borderRadius: 2, background: '#E2E8F0', overflow: 'hidden', marginTop: 5 }}>
                     <div
                       style={{
                         width: `${pct}%`,
                         height: '100%',
-                        background: pct === 100 ? '#10B981' : '#3B82F6',
+                        background: pct === 100 ? '#059669' : '#003399',
                       }}
                     />
                   </div>
@@ -183,7 +214,6 @@ export const LeftLawRoadmapDrawer: React.FC<Props> = ({
             })}
           </div>
 
-          {/* Selected Law Visual Roadmap + Drafters + Votes */}
           {selected && (() => {
             const pct = getPct(selected);
             const vr = selected.voteResult;
@@ -192,19 +222,18 @@ export const LeftLawRoadmapDrawer: React.FC<Props> = ({
             return (
               <div
                 style={{
-                  background: '#141A24',
-                  border: '1px solid #263042',
-                  borderRadius: 6,
-                  padding: 11,
+                  background: '#F7F9FC',
+                  border: '1px solid #E2E8F0',
+                  borderRadius: 8,
+                  padding: 12,
                   display: 'flex',
                   flexDirection: 'column',
                   gap: 10,
                 }}
               >
-                {/* Title & % Progress Badge */}
                 <div>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 6 }}>
-                    <div style={{ fontSize: 13.5, fontWeight: 700, fontFamily: 'Georgia, serif', color: '#F8FAFC' }}>
+                    <div style={{ fontSize: 14, fontWeight: 700, fontFamily: 'Georgia, serif', color: '#0F172A' }}>
                       {selected.shortTitle}
                     </div>
                     <span
@@ -212,50 +241,44 @@ export const LeftLawRoadmapDrawer: React.FC<Props> = ({
                         fontSize: 10,
                         fontFamily: 'monospace',
                         fontWeight: 800,
-                        padding: '2px 6px',
+                        padding: '2px 7px',
                         borderRadius: 4,
-                        background: pct === 100 ? 'rgba(16,185,129,0.2)' : 'rgba(59,130,246,0.2)',
-                        color: pct === 100 ? '#34D399' : '#93C5FD',
+                        background: pct === 100 ? '#ECFDF5' : '#EFF4FB',
+                        color: pct === 100 ? '#065F46' : '#003399',
+                        border: pct === 100 ? '1px solid #A7F3D0' : '1px solid #BFDBFE',
                         flexShrink: 0,
                       }}
                     >
-                      {pct}% Complete
+                      {pct}%
                     </span>
                   </div>
-                  <div style={{ fontSize: 10, fontFamily: 'monospace', color: '#94A3B8', marginTop: 2 }}>
+                  <div style={{ fontSize: 10.5, fontFamily: 'monospace', color: '#64748B', marginTop: 2 }}>
                     {selected.reference} · {selected.policyArea}
                   </div>
                 </div>
 
-                {/* Horizontal 6-Step Visual Roadmap */}
-                <div style={{ background: '#0E131B', border: '1px solid #263042', borderRadius: 5, padding: '8px 8px 6px' }}>
-                  <div style={{ position: 'relative', height: 5, background: '#1E293B', borderRadius: 3, marginBottom: 8 }}>
-                    <div
-                      style={{
-                        width: `${pct}%`,
-                        height: '100%',
-                        borderRadius: 3,
-                        background: pct === 100 ? '#10B981' : '#3B82F6',
-                      }}
-                    />
+                {/* 6-Step Horizontal Roadmap */}
+                <div style={{ background: '#FFFFFF', border: '1px solid #E2E8F0', borderRadius: 6, padding: '9px 8px 7px' }}>
+                  <div style={{ height: 5, background: '#E2E8F0', borderRadius: 3, marginBottom: 8 }}>
+                    <div style={{ width: `${pct}%`, height: '100%', borderRadius: 3, background: pct === 100 ? '#059669' : '#003399' }} />
                   </div>
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(6, 1fr)', gap: 2, textAlign: 'center' }}>
                     {STAGE_SHORT_LABELS.map((item, idx) => {
                       const stage = selected.stages[idx];
                       const status = stage?.status || 'upcoming';
                       const dotColor =
-                        status === 'completed' ? '#10B981' : status === 'current' ? '#F59E0B' : '#334155';
+                        status === 'completed' ? '#059669' : status === 'current' ? '#D97706' : '#CBD5E1';
                       return (
                         <div key={item.key} title={stage?.note || item.short}>
                           <div
                             style={{
-                              width: 14,
-                              height: 14,
+                              width: 15,
+                              height: 15,
                               margin: '0 auto 3px',
                               borderRadius: '50%',
                               background: dotColor,
-                              color: '#FFF',
-                              fontSize: 8.5,
+                              color: status === 'upcoming' ? '#475569' : '#FFFFFF',
+                              fontSize: 9,
                               fontWeight: 800,
                               display: 'flex',
                               alignItems: 'center',
@@ -264,13 +287,7 @@ export const LeftLawRoadmapDrawer: React.FC<Props> = ({
                           >
                             {status === 'completed' ? '✓' : idx + 1}
                           </div>
-                          <div
-                            style={{
-                              fontSize: 8.5,
-                              fontWeight: status === 'current' ? 800 : 500,
-                              color: status === 'current' ? '#FBBF24' : status === 'completed' ? '#CBD5E1' : '#64748B',
-                            }}
-                          >
+                          <div style={{ fontSize: 8.5, fontWeight: status === 'current' ? 700 : 500, color: status === 'current' ? '#B45309' : '#475569' }}>
                             {item.short}
                           </div>
                         </div>
@@ -279,80 +296,33 @@ export const LeftLawRoadmapDrawer: React.FC<Props> = ({
                   </div>
                 </div>
 
-                {/* Who Drafted It? */}
-                <div style={{ background: '#0E131B', border: '1px solid #263042', borderRadius: 5, padding: '8px 9px', fontSize: 11, display: 'flex', flexDirection: 'column', gap: 4 }}>
-                  <div style={{ fontSize: 9.5, fontWeight: 700, color: '#94A3B8', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                    Who Prepared This Law?
-                  </div>
-                  <div>
-                    <strong style={{ color: '#93C5FD' }}>Proposed by:</strong>{' '}
-                    <span style={{ color: '#E2E8F0' }}>{selected.proposedBy || 'European Commission'}</span>
-                  </div>
-                  {selected.leadCommittee && (
-                    <div>
-                      <strong style={{ color: '#C084FC' }}>Lead Committee:</strong>{' '}
-                      <span style={{ color: '#E2E8F0' }}>{selected.leadCommittee}</span>
-                    </div>
-                  )}
-                  {selected.rapporteurs && (
-                    <div>
-                      <strong style={{ color: '#FCD34D' }}>Rapporteurs:</strong>{' '}
-                      <span style={{ color: '#E2E8F0' }}>{selected.rapporteurs}</span>
-                    </div>
-                  )}
+                {/* Who Drafted It */}
+                <div style={{ background: '#FFFFFF', border: '1px solid #E2E8F0', borderRadius: 6, padding: '8px 10px', fontSize: 11.5, display: 'flex', flexDirection: 'column', gap: 4 }}>
+                  <div><strong style={{ color: '#003399' }}>Proposed by:</strong> {selected.proposedBy || 'European Commission'}</div>
+                  {selected.leadCommittee && <div><strong style={{ color: '#0F172A' }}>Committee:</strong> {selected.leadCommittee}</div>}
+                  {selected.rapporteurs && <div><strong style={{ color: '#0F172A' }}>Rapporteurs:</strong> {selected.rapporteurs}</div>}
                 </div>
 
-                {/* Plain-English Summary */}
-                <div style={{ fontSize: 11.5, color: '#CBD5E1', lineHeight: 1.45 }}>
-                  {selected.citizenImpact || selected.summary}
-                </div>
-
-                {/* Vote Verdict: Who Voted Yes vs No */}
-                {vr ? (
-                  <div style={{ background: '#0E131B', border: '1px solid #263042', borderRadius: 5, padding: '8px 9px' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 5 }}>
-                      <span style={{ fontSize: 10.5, fontWeight: 700, color: '#F8FAFC' }}>
-                        Vote Breakdown ({vr.date})
-                      </span>
-                      <span style={{ fontSize: 10, fontFamily: 'monospace', color: vr.passed ? '#34D399' : '#F87171', fontWeight: 700 }}>
+                {/* Vote Breakdown */}
+                {vr && (
+                  <div style={{ background: '#FFFFFF', border: '1px solid #E2E8F0', borderRadius: 6, padding: '8px 10px' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, fontWeight: 700, marginBottom: 5 }}>
+                      <span>Plenary Vote ({vr.date})</span>
+                      <span style={{ color: vr.passed ? '#059669' : '#DC2626', fontFamily: 'monospace' }}>
                         {vr.totalFor} YES · {vr.totalAgainst} NO
                       </span>
                     </div>
                     <div style={{ display: 'flex', height: 7, borderRadius: 3, overflow: 'hidden', marginBottom: 6 }}>
                       <div style={{ width: `${(vr.totalFor / totalVotes) * 100}%`, background: '#059669' }} />
                       <div style={{ width: `${(vr.totalAgainst / totalVotes) * 100}%`, background: '#DC2626' }} />
-                      <div style={{ width: `${(vr.totalAbstain / totalVotes) * 100}%`, background: '#64748B' }} />
+                      <div style={{ width: `${(vr.totalAbstain / totalVotes) * 100}%`, background: '#94A3B8' }} />
                     </div>
                     {selected.voteHeadline && (
-                      <div style={{ fontSize: 10.5, color: '#CBD5E1', lineHeight: 1.4, marginBottom: 6 }}>
-                        {selected.voteHeadline}
-                      </div>
+                      <div style={{ fontSize: 11, color: '#334155', lineHeight: 1.45 }}>{selected.voteHeadline}</div>
                     )}
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
-                      {vr.byGroup.slice(0, 5).map((g) => {
-                        const gt = Math.max(1, g.forVotes + g.againstVotes + g.abstentions);
-                        return (
-                          <div key={g.group} style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 10 }}>
-                            <span style={{ width: 62, fontWeight: 700, color: g.color }}>{g.group}</span>
-                            <div style={{ flex: 1, display: 'flex', height: 6, borderRadius: 2, overflow: 'hidden', background: '#1E293B' }}>
-                              <div style={{ width: `${(g.forVotes / gt) * 100}%`, background: '#059669' }} />
-                              <div style={{ width: `${(g.againstVotes / gt) * 100}%`, background: '#DC2626' }} />
-                            </div>
-                            <span style={{ width: 52, textAlign: 'right', fontFamily: 'monospace', fontSize: 9.5, color: '#94A3B8' }}>
-                              {g.forVotes}/{g.againstVotes}
-                            </span>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  </div>
-                ) : (
-                  <div style={{ fontSize: 10.5, color: '#FBBF24', background: '#0E131B', border: '1px solid #263042', borderRadius: 5, padding: '7px 9px' }}>
-                    {selected.voteHeadline || 'Awaiting Plenary roll-call vote in Strasbourg.'}
                   </div>
                 )}
 
-                {/* Affected countries + Full View link */}
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
                     {selected.affectedCountries.slice(0, 4).map((iso3) => {
@@ -363,13 +333,14 @@ export const LeftLawRoadmapDrawer: React.FC<Props> = ({
                           type="button"
                           onClick={() => onSelectCountry(iso3, meta?.name || iso3)}
                           style={{
-                            fontSize: 10,
-                            padding: '2px 6px',
-                            borderRadius: 3,
-                            background: '#1E293B',
-                            border: '1px solid #334155',
-                            color: '#93C5FD',
+                            fontSize: 10.5,
+                            padding: '2px 7px',
+                            borderRadius: 4,
+                            background: '#FFFFFF',
+                            border: '1px solid #CBD5E1',
+                            color: '#003399',
                             cursor: 'pointer',
+                            fontWeight: 600,
                           }}
                         >
                           {meta?.name || iso3}
@@ -380,32 +351,11 @@ export const LeftLawRoadmapDrawer: React.FC<Props> = ({
                   <button
                     type="button"
                     onClick={() => onOpenFullLawsTab(selected.id)}
-                    style={{
-                      fontSize: 10.5,
-                      fontWeight: 700,
-                      background: 'none',
-                      border: 'none',
-                      color: '#60A5FA',
-                      cursor: 'pointer',
-                      padding: 0,
-                    }}
+                    style={{ fontSize: 11, fontWeight: 700, background: 'none', border: 'none', color: '#003399', cursor: 'pointer', padding: 0 }}
                   >
-                    Open Full Law Page →
+                    Full Law View →
                   </button>
                 </div>
-
-                {/* Next Step Hint */}
-                {(() => {
-                  const curr = selected.stages.find((s) => s.status === 'current');
-                  if (!curr) return null;
-                  const c = INSTITUTION_COLORS[curr.institution] || '#F59E0B';
-                  return (
-                    <div style={{ fontSize: 10.5, color: '#CBD5E1', borderTop: '1px solid #263042', paddingTop: 6 }}>
-                      <strong style={{ color: c }}>Current Stage ({INSTITUTION_LABELS[curr.institution]}):</strong>{' '}
-                      {curr.note}
-                    </div>
-                  );
-                })()}
               </div>
             );
           })()}

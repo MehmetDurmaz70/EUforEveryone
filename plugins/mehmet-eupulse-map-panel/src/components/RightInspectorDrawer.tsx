@@ -9,6 +9,7 @@ import {
   MepMember,
   PoliticalGroupInfo,
 } from '../types';
+import { InstitutionLogoImg, PortraitAvatar } from './EuBranding';
 import { OlpProcedureTracker } from './OlpProcedureTracker';
 import { ParliamentHemicycle } from './ParliamentHemicycle';
 
@@ -19,8 +20,8 @@ interface Props {
   meps: MepMember[];
   politicalGroups: PoliticalGroupInfo[];
   procedures: LegislativeProcedure[];
+  apiUrl: string;
   summarizerMode: 'textrank' | 'tfidf';
-  showAiBenchmark: boolean;
   onSummarizerModeChange: (mode: 'textrank' | 'tfidf') => void;
   onSelectCountry: (iso3: string, name: string) => void;
   onSelectProcedure: (procedureId: string) => void;
@@ -34,59 +35,49 @@ export const RightInspectorDrawer: React.FC<Props> = ({
   meps,
   politicalGroups,
   procedures,
+  apiUrl,
   summarizerMode,
-  showAiBenchmark,
   onSummarizerModeChange,
   onSelectCountry,
   onSelectProcedure,
   onClose,
 }) => {
   const [partyFilter, setPartyFilter] = useState<string>('ALL');
-  const [aiRunCounter, setAiRunCounter] = useState<number>(0);
 
   const corpusTexts = useMemo(() => news.map((n) => `${n.title}. ${n.description}`), [news]);
 
   if (!selection) return null;
 
   const renderNewsCard = (item: EuNewsItem) => {
-    // Pass title as excludeTitle so client-side AI distills body facts instead of repeating headline
-    const tr = summarizeTextRank(item.description || item.title, 2, item.title);
-    const tf = summarizeTfIdf(item.description || item.title, corpusTexts, 2, item.title);
-    const activeSummary = summarizerMode === 'textrank' ? tr : tf;
-    const instColor = INSTITUTION_COLORS[item.institution] || '#2563EB';
+    const summaryObj =
+      summarizerMode === 'textrank'
+        ? summarizeTextRank(item.description || item.title, 2, item.title)
+        : summarizeTfIdf(item.description || item.title, corpusTexts, 2, item.title);
+    const instColor = INSTITUTION_COLORS[item.institution] || '#003399';
     const linkedProc = item.procedureRef
       ? procedures.find((p) => p.reference.toUpperCase() === item.procedureRef?.toUpperCase())
       : undefined;
 
     return (
       <div
-        key={`${item.id}-${aiRunCounter}`}
+        key={item.id}
         style={{
-          background: '#141A24',
-          border: '1px solid #263042',
+          background: '#FFFFFF',
+          border: '1px solid #E2E8F0',
           borderLeft: `3px solid ${instColor}`,
-          borderRadius: 6,
-          padding: '10px 11px',
+          borderRadius: 7,
+          padding: '11px 12px',
           display: 'flex',
           flexDirection: 'column',
           gap: 7,
         }}
       >
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
-          <span
-            style={{
-              fontSize: 10,
-              fontWeight: 700,
-              padding: '2px 6px',
-              borderRadius: 3,
-              background: `${instColor}24`,
-              color: instColor,
-            }}
-          >
+          <span style={{ fontSize: 10.5, fontWeight: 700, color: instColor }}>
             {item.institutionName || INSTITUTION_LABELS[item.institution]}
           </span>
-          <span style={{ fontSize: 10, fontFamily: 'monospace', color: '#94A3B8' }}>
-            {item.policyArea} · {new Date(item.publishedAt).toLocaleDateString()}
+          <span style={{ fontSize: 10, fontFamily: 'monospace', color: '#64748B' }}>
+            {new Date(item.publishedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}
           </span>
         </div>
 
@@ -95,59 +86,32 @@ export const RightInspectorDrawer: React.FC<Props> = ({
           target="_blank"
           rel="noopener noreferrer"
           style={{
-            fontSize: 12.5,
+            fontSize: 13,
             fontWeight: 700,
-            color: '#F8FAFC',
+            color: '#0F172A',
             textDecoration: 'none',
-            lineHeight: 1.38,
+            lineHeight: 1.4,
           }}
         >
           {item.title} ↗
         </a>
 
-        {/* Clean Client-Side AI Summary Box */}
+        {/* Clean Citizen AI Brief (No noisy technical clutter) */}
         <div
           style={{
-            background: '#0E131B',
-            border: '1px solid #263042',
+            background: '#F7F9FC',
+            border: '1px solid #E2E8F0',
             borderRadius: 5,
             padding: '7px 9px',
+            fontSize: 11.5,
+            color: '#334155',
+            lineHeight: 1.5,
           }}
         >
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
-            <span style={{ fontSize: 9.5, fontWeight: 700, color: '#60A5FA', letterSpacing: '0.04em' }}>
-              CLIENT-SIDE AI BRIEF ({summarizerMode.toUpperCase()})
-            </span>
-            <span style={{ fontSize: 9.5, fontFamily: 'monospace', color: '#94A3B8' }}>
-              {activeSummary.latencyMs}ms
-            </span>
-          </div>
-          <div style={{ fontSize: 11.5, color: '#CBD5E1', lineHeight: 1.46 }}>{activeSummary.summary}</div>
-
-          {showAiBenchmark && (
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 6, gap: 6, flexWrap: 'wrap' }}>
-              <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
-                {activeSummary.keywords.slice(0, 3).map((kw) => (
-                  <span
-                    key={kw}
-                    style={{
-                      fontSize: 9.5,
-                      padding: '1px 5px',
-                      borderRadius: 3,
-                      background: '#1E293B',
-                      color: '#CBD5E1',
-                      fontFamily: 'monospace',
-                    }}
-                  >
-                    #{kw}
-                  </span>
-                ))}
-              </div>
-              <span style={{ fontSize: 9.5, fontFamily: 'monospace', color: '#64748B' }}>
-                TR {tr.latencyMs}ms vs TF-IDF {tf.latencyMs}ms
-              </span>
-            </div>
-          )}
+          <span style={{ fontSize: 9.5, fontWeight: 800, color: '#003399', letterSpacing: '0.04em', display: 'block', marginBottom: 2 }}>
+            AI BRIEF
+          </span>
+          {summaryObj.summary}
         </div>
 
         {linkedProc && (
@@ -156,13 +120,13 @@ export const RightInspectorDrawer: React.FC<Props> = ({
             onClick={() => onSelectProcedure(linkedProc.id)}
             style={{
               alignSelf: 'flex-start',
-              fontSize: 10.5,
+              fontSize: 11,
               fontWeight: 700,
-              padding: '3px 8px',
+              padding: '3px 9px',
               borderRadius: 4,
-              background: '#1E293B',
-              border: '1px solid #7C3AED',
-              color: '#D8B4FE',
+              background: '#EFF4FB',
+              border: '1px solid #BFDBFE',
+              color: '#003399',
               cursor: 'pointer',
             }}
           >
@@ -177,79 +141,82 @@ export const RightInspectorDrawer: React.FC<Props> = ({
     <div
       style={{
         position: 'absolute',
-        top: 52,
-        right: 12,
-        bottom: 52,
-        width: 400,
-        maxWidth: 'calc(100% - 24px)',
-        background: '#11161F',
-        border: '1px solid #2A3444',
-        borderRadius: 8,
+        top: 56,
+        right: 14,
+        bottom: 14,
+        width: 415,
+        maxWidth: 'calc(100% - 28px)',
+        background: '#FFFFFF',
+        border: '1px solid #CBD5E1',
+        borderRadius: 10,
         display: 'flex',
         flexDirection: 'column',
         zIndex: 18,
-        boxShadow: '0 14px 36px rgba(0,0,0,0.55)',
+        boxShadow: '0 14px 36px rgba(15,23,42,0.14)',
         overflow: 'hidden',
       }}
     >
-      {/* Drawer Header */}
+      {/* Header */}
       <div
         style={{
-          padding: '11px 14px',
-          borderBottom: '1px solid #263042',
+          padding: '12px 15px',
+          borderBottom: '1px solid #E2E8F0',
           display: 'flex',
           justifyContent: 'space-between',
           alignItems: 'center',
-          gap: 8,
-          background: '#141A24',
+          gap: 10,
+          background: '#F7F9FC',
         }}
       >
-        <div>
-          {selection.kind === 'country' && (
-            <>
-              <div style={{ fontSize: 16, fontWeight: 700, color: '#F8FAFC', fontFamily: 'Georgia, serif' }}>
-                {selection.name}
-              </div>
-              <div style={{ fontSize: 10.5, color: '#94A3B8', fontFamily: 'monospace' }}>
-                {selection.iso3} · {BY_ISO3.get(selection.iso3)?.isEuMember ? 'EU-27 Member State' : BY_ISO3.get(selection.iso3)?.region || 'Global Partner'}
-              </div>
-            </>
-          )}
-          {selection.kind === 'institution' && (() => {
-            const inst = institutions.find((i) => i.id === selection.id);
-            return (
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          {selection.kind === 'institution' && <InstitutionLogoImg id={selection.id} size={30} />}
+          <div>
+            {selection.kind === 'country' && (
               <>
-                <div style={{ fontSize: 15.5, fontWeight: 700, color: '#F8FAFC', fontFamily: 'Georgia, serif' }}>
-                  {inst?.name || selection.id}
+                <div style={{ fontSize: 17, fontWeight: 700, color: '#0F172A', fontFamily: 'Georgia, serif' }}>
+                  {selection.name}
                 </div>
-                <div style={{ fontSize: 10.5, color: '#94A3B8', fontFamily: 'monospace' }}>
-                  {inst?.city} · {inst?.treatyBasis}
+                <div style={{ fontSize: 11, color: '#64748B' }}>
+                  {BY_ISO3.get(selection.iso3)?.isEuMember
+                    ? 'EU-27 Member State'
+                    : BY_ISO3.get(selection.iso3)?.region || 'Global Partner'}
                 </div>
               </>
-            );
-          })()}
-          {selection.kind === 'legislation' && (
-            <>
-              <div style={{ fontSize: 15.5, fontWeight: 700, color: '#F8FAFC', fontFamily: 'Georgia, serif' }}>
-                EU Laws &amp; Roll-Call Votes
-              </div>
-              <div style={{ fontSize: 10.5, color: '#94A3B8', fontFamily: 'monospace' }}>
-                Ordinary Legislative Procedure (OLP)
-              </div>
-            </>
-          )}
+            )}
+            {selection.kind === 'institution' && (() => {
+              const inst = institutions.find((i) => i.id === selection.id);
+              return (
+                <>
+                  <div style={{ fontSize: 16, fontWeight: 700, color: '#0F172A', fontFamily: 'Georgia, serif' }}>
+                    {inst?.name || selection.id}
+                  </div>
+                  <div style={{ fontSize: 11, color: '#64748B' }}>
+                    {inst?.city} · {inst?.treatyBasis}
+                  </div>
+                </>
+              );
+            })()}
+            {selection.kind === 'legislation' && (
+              <>
+                <div style={{ fontSize: 16, fontWeight: 700, color: '#0F172A', fontFamily: 'Georgia, serif' }}>
+                  EU Laws &amp; Votes
+                </div>
+                <div style={{ fontSize: 11, color: '#64748B' }}>Ordinary Legislative Procedure</div>
+              </>
+            )}
+          </div>
         </div>
 
         <button
           type="button"
           onClick={onClose}
           style={{
-            width: 26,
-            height: 26,
-            borderRadius: 5,
-            border: '1px solid #334155',
-            background: '#1E293B',
-            color: '#E2E8F0',
+            width: 28,
+            height: 28,
+            borderRadius: 6,
+            border: '1px solid #CBD5E1',
+            background: '#FFFFFF',
+            color: '#334155',
             cursor: 'pointer',
             fontWeight: 700,
           }}
@@ -258,9 +225,8 @@ export const RightInspectorDrawer: React.FC<Props> = ({
         </button>
       </div>
 
-      {/* Drawer Body */}
-      <div style={{ flex: 1, overflowY: 'auto', padding: '12px 14px', display: 'flex', flexDirection: 'column', gap: 12 }}>
-        {/* MODE 1: COUNTRY BRIEFING */}
+      {/* Body */}
+      <div style={{ flex: 1, overflowY: 'auto', padding: 14, display: 'flex', flexDirection: 'column', gap: 14, background: '#F7F9FC' }}>
         {selection.kind === 'country' && (() => {
           const countryNews = news.filter((n) => n.countries.includes(selection.iso3));
           const activeInsts = Array.from(new Set(countryNews.map((n) => n.institution)));
@@ -268,43 +234,36 @@ export const RightInspectorDrawer: React.FC<Props> = ({
 
           return (
             <>
-              <div
-                style={{
-                  background: '#141A24',
-                  border: activeInsts.length >= 2 ? '1px solid #0891B2' : '1px solid #263042',
-                  borderRadius: 6,
-                  padding: '8px 10px',
-                }}
-              >
-                <div style={{ fontSize: 11.5, fontWeight: 700, color: activeInsts.length >= 2 ? '#22D3EE' : '#CBD5E1' }}>
-                  {activeInsts.length >= 2
-                    ? `Multi-Institution Activity (${activeInsts.length} EU Bodies Active)`
-                    : activeInsts.length === 1
-                    ? '1 EU Institution Active in Selected Range'
-                    : 'No Bulletins in Current Time Window'}
+              <div style={{ background: '#FFFFFF', border: '1px solid #E2E8F0', borderRadius: 8, padding: '10px 12px' }}>
+                <div style={{ fontSize: 12, fontWeight: 700, color: '#0F172A' }}>
+                  {countryNews.length > 0
+                    ? `${countryNews.length} Official EU Reports (${activeInsts.length} EU Institution${activeInsts.length > 1 ? 's' : ''})`
+                    : 'No Reports in Active Time Range'}
                 </div>
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5, marginTop: 6 }}>
-                  {activeInsts.map((inst) => (
-                    <span
-                      key={inst}
-                      style={{
-                        fontSize: 10,
-                        fontWeight: 700,
-                        padding: '2px 7px',
-                        borderRadius: 3,
-                        background: `${INSTITUTION_COLORS[inst]}28`,
-                        color: INSTITUTION_COLORS[inst],
-                      }}
-                    >
-                      {INSTITUTION_LABELS[inst]}
-                    </span>
-                  ))}
-                </div>
+                {activeInsts.length > 0 && (
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5, marginTop: 6 }}>
+                    {activeInsts.map((inst) => (
+                      <span
+                        key={inst}
+                        style={{
+                          fontSize: 10.5,
+                          fontWeight: 700,
+                          padding: '2px 8px',
+                          borderRadius: 4,
+                          background: '#EFF4FB',
+                          color: '#003399',
+                        }}
+                      >
+                        {INSTITUTION_LABELS[inst]}
+                      </span>
+                    ))}
+                  </div>
+                )}
               </div>
 
-              {/* AI Summarizer method toggle + Re-run AI button */}
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
-                <span style={{ fontSize: 11, fontWeight: 700, color: '#94A3B8' }}>AI Summarizer:</span>
+              {/* Subtle AI method switch */}
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <span style={{ fontSize: 11, fontWeight: 600, color: '#64748B' }}>AI Summarizer Mode</span>
                 <div style={{ display: 'flex', gap: 4 }}>
                   {(['textrank', 'tfidf'] as const).map((m) => (
                     <button
@@ -312,57 +271,41 @@ export const RightInspectorDrawer: React.FC<Props> = ({
                       type="button"
                       onClick={() => onSummarizerModeChange(m)}
                       style={{
-                        fontSize: 10,
+                        fontSize: 10.5,
                         fontWeight: 700,
                         padding: '3px 8px',
                         borderRadius: 4,
                         cursor: 'pointer',
-                        border: '1px solid #334155',
-                        background: summarizerMode === m ? '#2563EB' : '#141A24',
-                        color: summarizerMode === m ? '#FFF' : '#CBD5E1',
+                        border: '1px solid #CBD5E1',
+                        background: summarizerMode === m ? '#003399' : '#FFFFFF',
+                        color: summarizerMode === m ? '#FFFFFF' : '#334155',
                       }}
                     >
                       {m === 'textrank' ? 'TextRank' : 'TF-IDF'}
                     </button>
                   ))}
-                  <button
-                    type="button"
-                    onClick={() => setAiRunCounter((c) => c + 1)}
-                    title="Re-run client-side AI summarizer & latency measurement"
-                    style={{
-                      fontSize: 10,
-                      fontWeight: 700,
-                      padding: '3px 8px',
-                      borderRadius: 4,
-                      cursor: 'pointer',
-                      border: '1px solid #334155',
-                      background: '#1E293B',
-                      color: '#93C5FD',
-                    }}
-                  >
-                    ↻ Re-run
-                  </button>
                 </div>
               </div>
 
               {relatedProcs.length > 0 && (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                  <div style={{ fontSize: 10.5, fontWeight: 700, color: '#94A3B8', textTransform: 'uppercase' }}>
-                    Linked EU Laws ({relatedProcs.length})
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+                  <div style={{ fontSize: 11, fontWeight: 700, color: '#475569', textTransform: 'uppercase' }}>
+                    Related EU Laws ({relatedProcs.length})
                   </div>
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5 }}>
-                    {relatedProcs.map((p) => (
+                    {relatedProcs.slice(0, 6).map((p) => (
                       <button
                         key={p.id}
                         type="button"
                         onClick={() => onSelectProcedure(p.id)}
                         style={{
-                          fontSize: 10.5,
-                          padding: '3px 8px',
-                          borderRadius: 4,
-                          background: '#1E293B',
-                          border: '1px solid #7C3AED',
-                          color: '#E9D5FF',
+                          fontSize: 11,
+                          padding: '4px 9px',
+                          borderRadius: 5,
+                          background: '#FFFFFF',
+                          border: '1px solid #CBD5E1',
+                          color: '#003399',
+                          fontWeight: 600,
                           cursor: 'pointer',
                         }}
                       >
@@ -374,19 +317,18 @@ export const RightInspectorDrawer: React.FC<Props> = ({
               )}
 
               {countryNews.length > 0 ? (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                  {countryNews.map(renderNewsCard)}
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                  {countryNews.slice(0, 25).map(renderNewsCard)}
                 </div>
               ) : (
-                <div style={{ fontSize: 11.5, color: '#94A3B8', lineHeight: 1.5 }}>
-                  No bulletins for <strong>{selection.name}</strong> inside the current Grafana time range. Try widening Grafana&apos;s top-right time range to <strong>Last 30 days</strong> or <strong>Last 1 year</strong> to see global EU projects and agreements.
+                <div style={{ fontSize: 12, color: '#64748B', lineHeight: 1.55 }}>
+                  No EU bulletins explicitly tag <strong>{selection.name}</strong> inside the current Grafana time range. Try widening Grafana&apos;s time range to <strong>Last 5 years</strong>.
                 </div>
               )}
             </>
           );
         })()}
 
-        {/* MODE 2: INSTITUTION + HEMICYCLE */}
         {selection.kind === 'institution' && (() => {
           const inst = institutions.find((i) => i.id === selection.id);
           if (!inst) return null;
@@ -399,48 +341,39 @@ export const RightInspectorDrawer: React.FC<Props> = ({
 
           return (
             <>
-              <div
-                style={{
-                  background: '#141A24',
-                  border: '1px solid #263042',
-                  borderTop: `3px solid ${inst.color}`,
-                  borderRadius: 6,
-                  padding: '9px 10px',
-                }}
-              >
+              <div style={{ background: '#FFFFFF', border: '1px solid #E2E8F0', borderRadius: 8, padding: 12 }}>
                 {inst.plainEnglishTagline && (
-                  <div style={{ fontSize: 11.5, fontWeight: 700, color: inst.color, marginBottom: 4 }}>
+                  <div style={{ fontSize: 12.5, fontWeight: 700, color: '#003399', marginBottom: 4 }}>
                     {inst.plainEnglishTagline}
                   </div>
                 )}
-                <div style={{ fontSize: 11.5, color: '#E2E8F0', lineHeight: 1.48 }}>{inst.roleSummary}</div>
-                <div style={{ fontSize: 10.5, color: '#93C5FD', marginTop: 6 }}>
-                  <strong>OLP Role:</strong> {inst.olpRole}
-                </div>
+                <div style={{ fontSize: 12, color: '#334155', lineHeight: 1.5 }}>{inst.roleSummary}</div>
               </div>
 
               {inst.id === 'parliament' ? (
                 <ParliamentHemicycle
                   meps={meps}
                   politicalGroups={politicalGroups}
+                  procedures={procedures}
+                  apiUrl={apiUrl}
                   onSelectCountry={onSelectCountry}
                 />
               ) : (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <span style={{ fontSize: 11.5, fontWeight: 700, color: '#E2E8F0' }}>
-                      Key Members ({visibleLeaders.length})
+                    <span style={{ fontSize: 12, fontWeight: 700, color: '#0F172A' }}>
+                      Leadership ({visibleLeaders.length})
                     </span>
                     <select
                       value={partyFilter}
                       onChange={(e) => setPartyFilter(e.target.value)}
                       style={{
-                        fontSize: 10.5,
-                        padding: '2px 6px',
-                        borderRadius: 4,
-                        background: '#0E131B',
-                        color: '#E2E8F0',
-                        border: '1px solid #334155',
+                        fontSize: 11,
+                        padding: '3px 7px',
+                        borderRadius: 5,
+                        background: '#FFFFFF',
+                        color: '#0F172A',
+                        border: '1px solid #CBD5E1',
                       }}
                     >
                       <option value="ALL">All Families</option>
@@ -452,54 +385,47 @@ export const RightInspectorDrawer: React.FC<Props> = ({
                     </select>
                   </div>
 
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 5, maxHeight: 200, overflowY: 'auto' }}>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 7, maxHeight: 260, overflowY: 'auto' }}>
                     {visibleLeaders.map((m, idx) => (
                       <div
                         key={idx}
                         style={{
-                          padding: '6px 8px',
-                          borderRadius: 5,
-                          background: '#141A24',
-                          border: '1px solid #263042',
+                          padding: 10,
+                          borderRadius: 7,
+                          background: '#FFFFFF',
+                          border: '1px solid #E2E8F0',
+                          display: 'flex',
+                          gap: 10,
+                          alignItems: 'flex-start',
                         }}
                       >
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
-                          <span style={{ fontSize: 11.5, fontWeight: 700, color: '#F8FAFC' }}>{m.name}</span>
-                          <span style={{ fontSize: 9.5, fontFamily: 'monospace', color: '#93C5FD' }}>
-                            {m.partyFamily}
-                          </span>
-                        </div>
-                        <div style={{ fontSize: 10.5, color: '#94A3B8', marginTop: 2 }}>
-                          {m.role} ·{' '}
-                          <button
-                            type="button"
-                            onClick={() => onSelectCountry(m.countryCode, m.countryName)}
-                            style={{
-                              background: 'none',
-                              border: 'none',
-                              color: '#60A5FA',
-                              cursor: 'pointer',
-                              padding: 0,
-                              fontSize: 10.5,
-                            }}
-                          >
-                            {m.countryName}
-                          </button>
-                        </div>
-                        {m.bio && (
-                          <div style={{ fontSize: 10.5, color: '#CBD5E1', marginTop: 4, lineHeight: 1.4 }}>
-                            {m.bio}
+                        <PortraitAvatar name={m.name} directUrl={m.photoUrl} apiUrl={apiUrl} size={42} accentColor="#003399" />
+                        <div style={{ flex: 1, minWidth: 0 }}>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 4 }}>
+                            <span style={{ fontSize: 12.5, fontWeight: 700, color: '#0F172A' }}>{m.name}</span>
+                            <span style={{ fontSize: 10, fontFamily: 'monospace', color: '#003399', fontWeight: 700 }}>{m.partyFamily}</span>
                           </div>
-                        )}
+                          <div style={{ fontSize: 11, color: '#475569', marginTop: 2 }}>
+                            {m.role} ·{' '}
+                            <button
+                              type="button"
+                              onClick={() => onSelectCountry(m.countryCode, m.countryName)}
+                              style={{ background: 'none', border: 'none', color: '#003399', cursor: 'pointer', padding: 0, fontSize: 11, fontWeight: 600 }}
+                            >
+                              {m.countryName}
+                            </button>
+                          </div>
+                          {m.bio && <div style={{ fontSize: 11, color: '#334155', marginTop: 4, lineHeight: 1.45 }}>{m.bio}</div>}
+                        </div>
                       </div>
                     ))}
                   </div>
                 </div>
               )}
 
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
-                <div style={{ fontSize: 11, fontWeight: 700, color: '#94A3B8', textTransform: 'uppercase' }}>
-                  Recent {inst.shortName} Bulletins ({instNews.length})
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                <div style={{ fontSize: 11, fontWeight: 700, color: '#475569', textTransform: 'uppercase' }}>
+                  Recent {inst.shortName} Reports ({instNews.length})
                 </div>
                 {instNews.slice(0, 8).map(renderNewsCard)}
               </div>
@@ -507,7 +433,6 @@ export const RightInspectorDrawer: React.FC<Props> = ({
           );
         })()}
 
-        {/* MODE 3: OLP LEGISLATION */}
         {selection.kind === 'legislation' && (
           <OlpProcedureTracker
             procedures={procedures}

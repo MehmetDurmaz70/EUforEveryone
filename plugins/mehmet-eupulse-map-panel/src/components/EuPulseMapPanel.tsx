@@ -1,7 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { PanelProps } from '@grafana/data';
-import { computeInstitutionalConvergence } from '../ai/clientAiEngine';
-import { BY_ISO3, COUNTRY_META_LIST, INSTITUTION_COLORS, INSTITUTION_LABELS } from '../data/countryLookup';
+import { COUNTRY_META_LIST, INSTITUTION_LABELS } from '../data/countryLookup';
 import {
   DrawerSelection,
   EuInstitution,
@@ -14,11 +13,10 @@ import {
   PoliticalGroupInfo,
   WorkspaceTab,
 } from '../types';
-import { EuFlagSvg } from './EuBranding';
+import { EuFlagImg } from './EuBranding';
 import { EuCitizenGuide } from './EuCitizenGuide';
 import { InstitutionsHub } from './InstitutionsHub';
 import { LeftLawRoadmapDrawer } from './LeftLawRoadmapDrawer';
-import { LiveBreakingWire } from './LiveBreakingWire';
 import { OlpProcedureTracker } from './OlpProcedureTracker';
 import { RightInspectorDrawer } from './RightInspectorDrawer';
 import { WorldMapCanvas } from './WorldMapCanvas';
@@ -69,15 +67,6 @@ function parseNewsFromFrame(frame: any): EuNewsItem[] {
   return items;
 }
 
-function formatRangeSpan(from?: number | null, to?: number | null): string {
-  if (!from || !to || to <= from) return 'All Time';
-  const hrs = Math.round((to - from) / 3_600_000);
-  if (hrs <= 48) return `${hrs}h`;
-  const days = Math.round(hrs / 24);
-  if (days >= 360) return `${Math.round(days / 365)}y`;
-  return `${days}d`;
-}
-
 export const EuPulseMapPanel: React.FC<Props> = ({ options, data, width, height }) => {
   const [activeTab, setActiveTab] = useState<WorkspaceTab>('map');
   const [cameraPreset, setCameraPreset] = useState<MapCameraPreset>(
@@ -94,7 +83,6 @@ export const EuPulseMapPanel: React.FC<Props> = ({ options, data, width, height 
     options.summarizerMode || 'textrank'
   );
   const [refreshing, setRefreshing] = useState(false);
-  const [lastManualRefresh, setLastManualRefresh] = useState<string | null>(null);
 
   const primaryFrame = data.series?.[0];
   const customMeta: any = primaryFrame?.meta?.custom || {};
@@ -105,11 +93,8 @@ export const EuPulseMapPanel: React.FC<Props> = ({ options, data, width, height 
   const politicalGroups: PoliticalGroupInfo[] = customMeta.politicalGroups || [];
   const procedures: LegislativeProcedure[] = customMeta.procedures || [];
   const wsStatus: string = customMeta.wsStatus || 'polling';
-  const lastPulse: any = customMeta.lastPulse || null;
   const sourceError: string | null = customMeta.error || null;
   const apiUrl: string = customMeta.apiUrl || 'http://localhost:4000';
-  const totalAvailableNews: number = customMeta.totalAvailableNews ?? rawNews.length;
-  const rangeLabel = formatRangeSpan(customMeta.rangeFrom, customMeta.rangeTo);
 
   const filteredNews = useMemo(() => {
     return rawNews.filter((n) => {
@@ -128,8 +113,6 @@ export const EuPulseMapPanel: React.FC<Props> = ({ options, data, width, height 
     });
   }, [rawNews, activeInsts, searchQuery]);
 
-  const convergence = useMemo(() => computeInstitutionalConvergence(filteredNews), [filteredNews]);
-
   const toggleInst = (id: InstitutionId) => {
     setActiveInsts((prev) => {
       const next = new Set(prev);
@@ -146,9 +129,8 @@ export const EuPulseMapPanel: React.FC<Props> = ({ options, data, width, height 
     setRefreshing(true);
     try {
       await fetch(`${apiUrl}/api/refresh`, { method: 'POST' });
-      setLastManualRefresh(new Date().toLocaleTimeString());
     } catch {
-      // handled gracefully by feed status badge
+      // handled gracefully
     } finally {
       setRefreshing(false);
     }
@@ -201,26 +183,6 @@ export const EuPulseMapPanel: React.FC<Props> = ({ options, data, width, height 
     return results.slice(0, 6);
   }, [searchQuery, institutions, procedures]);
 
-  const handleExportJson = () => {
-    const report = {
-      exportedAt: new Date().toISOString(),
-      developer: options.developerName || 'Developed by Mehmet Durmaz',
-      timeWindow: rangeLabel,
-      convergenceIndex: convergence.overallIndex,
-      regime: convergence.regime,
-      filteredNewsCount: filteredNews.length,
-      news: filteredNews,
-    };
-    const blob = new Blob([JSON.stringify(report, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `eu-for-citizens-${new Date().toISOString().slice(0, 10)}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
-  };
-
-  const pulseCountryIso3 = lastPulse?.highlightedItem?.countries?.[0];
   const devLabel = options.developerName || 'Developed by Mehmet Durmaz — MIS 233';
 
   return (
@@ -230,44 +192,46 @@ export const EuPulseMapPanel: React.FC<Props> = ({ options, data, width, height 
         width,
         height,
         overflow: 'hidden',
-        borderRadius: 4,
-        fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
-        color: '#F8FAFC',
-        background: '#0E131B',
+        borderRadius: 6,
+        border: '1px solid #E2E8F0',
+        fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif',
+        color: '#0F172A',
+        background: '#FFFFFF',
       }}
     >
-      {/* Top Clean Civic Header & 4-Tab Navigation */}
+      {/* Crisp White European Institutional Top Navigation Bar */}
       <div
         style={{
           position: 'absolute',
           top: 0,
           left: 0,
           right: 0,
-          height: 46,
-          background: '#11161F',
-          borderBottom: '1px solid #263042',
-          padding: '0 12px',
+          height: 50,
+          background: '#FFFFFF',
+          borderBottom: '1px solid #E2E8F0',
+          padding: '0 16px',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
-          gap: 10,
+          gap: 12,
           zIndex: 20,
         }}
       >
-        {/* Left: Official EU Flag Brand + 4 Primary Citizen Tabs */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6, paddingRight: 8, borderRight: '1px solid #263042' }}>
-            <EuFlagSvg width={24} height={16} />
-            <span style={{ fontSize: 12.5, fontWeight: 800, color: '#F8FAFC', letterSpacing: '0.02em', whiteSpace: 'nowrap' }}>
+        {/* Left: Official EU Flag + 4 Clean Navigation Tabs */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, paddingRight: 12, borderRight: '1px solid #E2E8F0' }}>
+            <EuFlagImg width={26} height={17} />
+            <span style={{ fontSize: 13.5, fontWeight: 800, color: '#003399', letterSpacing: '0.01em', whiteSpace: 'nowrap' }}>
               EUforCitizens
             </span>
           </div>
+
           {(
             [
-              { id: 'map', label: 'Global Map' },
-              { id: 'institutions', label: `Institutions & Parties (${meps.length || 720})` },
-              { id: 'laws', label: `New Laws & Votes (${procedures.length})` },
-              { id: 'guide', label: 'EU 101 Guide' },
+              { id: 'map', label: 'Map' },
+              { id: 'institutions', label: `Institutions & Parliament (${meps.length || 720})` },
+              { id: 'laws', label: `Laws & Votes (${procedures.length})` },
+              { id: 'guide', label: 'EU 101' },
             ] as Array<{ id: WorkspaceTab; label: string }>
           ).map((tab) => {
             const active = activeTab === tab.id;
@@ -277,13 +241,13 @@ export const EuPulseMapPanel: React.FC<Props> = ({ options, data, width, height 
                 type="button"
                 onClick={() => setActiveTab(tab.id)}
                 style={{
-                  padding: '6px 11px',
-                  fontSize: 11.5,
-                  fontWeight: 700,
-                  borderRadius: 5,
-                  border: active ? '1px solid #3B82F6' : '1px solid transparent',
-                  background: active ? '#1D4ED8' : 'transparent',
-                  color: active ? '#FFFFFF' : '#CBD5E1',
+                  padding: '6px 12px',
+                  fontSize: 12,
+                  fontWeight: active ? 700 : 500,
+                  borderRadius: 6,
+                  border: active ? '1px solid #003399' : '1px solid transparent',
+                  background: active ? '#003399' : 'transparent',
+                  color: active ? '#FFFFFF' : '#334155',
                   cursor: 'pointer',
                   whiteSpace: 'nowrap',
                 }}
@@ -294,161 +258,119 @@ export const EuPulseMapPanel: React.FC<Props> = ({ options, data, width, height 
           })}
         </div>
 
-        {/* Center: Quick Search */}
-        <div style={{ position: 'relative', flex: '0 1 230px' }}>
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search Africa, Türkiye, AI Act, EPP..."
-            style={{
-              width: '100%',
-              padding: '5px 9px',
-              fontSize: 11.5,
-              borderRadius: 5,
-              background: '#0E131B',
-              border: '1px solid #334155',
-              color: '#F8FAFC',
-              outline: 'none',
-            }}
-          />
-          {searchMatches.length > 0 && (
-            <div
+        {/* Right: Search + Refresh + Live Status */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <div style={{ position: 'relative' }}>
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search country, organ, or EU law..."
               style={{
-                position: 'absolute',
-                top: 32,
-                left: 0,
-                width: 280,
-                background: '#11161F',
-                border: '1px solid #334155',
+                width: 220,
+                padding: '6px 10px',
+                fontSize: 12,
                 borderRadius: 6,
-                overflow: 'hidden',
-                boxShadow: '0 10px 26px rgba(0,0,0,0.55)',
-                zIndex: 35,
+                background: '#F7F9FC',
+                border: '1px solid #CBD5E1',
+                color: '#0F172A',
+                outline: 'none',
               }}
-            >
-              {searchMatches.map((m, idx) => (
-                <button
-                  key={idx}
-                  type="button"
-                  onClick={m.onClick}
-                  style={{
-                    width: '100%',
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'center',
-                    padding: '7px 10px',
-                    background: 'transparent',
-                    border: 'none',
-                    borderBottom: '1px solid #1E293B',
-                    color: '#F1F5F9',
-                    fontSize: 11,
-                    cursor: 'pointer',
-                    textAlign: 'left',
-                  }}
-                >
-                  <span>{m.label}</span>
-                  <span style={{ fontSize: 9.5, color: '#60A5FA', fontFamily: 'monospace' }}>{m.tag}</span>
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
-
-        {/* Right: Active Time Window Counter, Live Refresh, Export, WS Status */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
-          <span
-            title="Controlled by Grafana's top-right Time Picker (try Last 6h, Last 30d, Last 1y)"
-            style={{
-              fontSize: 10.5,
-              fontFamily: 'monospace',
-              padding: '4px 8px',
-              borderRadius: 4,
-              background: '#141A24',
-              border: '1px solid #2A3444',
-              color: '#CBD5E1',
-            }}
-          >
-            Range {rangeLabel}: <strong>{filteredNews.length}</strong>/{totalAvailableNews}
-          </span>
+            />
+            {searchMatches.length > 0 && (
+              <div
+                style={{
+                  position: 'absolute',
+                  top: 34,
+                  right: 0,
+                  width: 290,
+                  background: '#FFFFFF',
+                  border: '1px solid #CBD5E1',
+                  borderRadius: 8,
+                  overflow: 'hidden',
+                  boxShadow: '0 10px 28px rgba(15,23,42,0.14)',
+                  zIndex: 35,
+                }}
+              >
+                {searchMatches.map((m, idx) => (
+                  <button
+                    key={idx}
+                    type="button"
+                    onClick={m.onClick}
+                    style={{
+                      width: '100%',
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      padding: '8px 11px',
+                      background: '#FFFFFF',
+                      border: 'none',
+                      borderBottom: '1px solid #F1F5F9',
+                      color: '#0F172A',
+                      fontSize: 12,
+                      cursor: 'pointer',
+                      textAlign: 'left',
+                    }}
+                  >
+                    <span>{m.label}</span>
+                    <span style={{ fontSize: 10, color: '#003399', fontWeight: 700 }}>{m.tag}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
 
           <button
             type="button"
             onClick={handleManualRefresh}
             disabled={refreshing}
-            title={lastManualRefresh ? `Last live refresh at ${lastManualRefresh}` : 'Fetch latest official EU RSS & Open Data right now'}
             style={{
-              padding: '5px 9px',
-              fontSize: 11,
-              fontWeight: 700,
-              borderRadius: 5,
-              cursor: refreshing ? 'wait' : 'pointer',
-              background: '#1E293B',
-              border: '1px solid #334155',
-              color: '#93C5FD',
-            }}
-          >
-            {refreshing ? 'Refreshing…' : '↻ Refresh Feeds'}
-          </button>
-
-          <button
-            type="button"
-            onClick={handleExportJson}
-            style={{
-              padding: '5px 8px',
-              fontSize: 11,
+              padding: '6px 10px',
+              fontSize: 11.5,
               fontWeight: 600,
-              borderRadius: 5,
-              cursor: 'pointer',
-              background: '#141A24',
-              border: '1px solid #2A3444',
-              color: '#CBD5E1',
+              borderRadius: 6,
+              cursor: refreshing ? 'wait' : 'pointer',
+              background: '#F7F9FC',
+              border: '1px solid #CBD5E1',
+              color: '#003399',
+              whiteSpace: 'nowrap',
             }}
           >
-            Export
+            {refreshing ? 'Updating…' : '↻ Refresh'}
           </button>
 
-          <div
+          <span
             style={{
-              display: 'flex',
+              display: 'inline-flex',
               alignItems: 'center',
               gap: 5,
-              padding: '4px 8px',
-              borderRadius: 4,
-              background: '#141A24',
-              border: `1px solid ${wsStatus === 'connected' ? '#059669' : '#D97706'}`,
-              fontSize: 10,
-              fontFamily: 'monospace',
-              color: '#E2E8F0',
+              padding: '5px 9px',
+              borderRadius: 6,
+              background: wsStatus === 'connected' ? '#ECFDF5' : '#FFFBEB',
+              border: `1px solid ${wsStatus === 'connected' ? '#A7F3D0' : '#FDE68A'}`,
+              fontSize: 10.5,
+              fontWeight: 700,
+              color: wsStatus === 'connected' ? '#065F46' : '#92400E',
+              whiteSpace: 'nowrap',
             }}
           >
-            <span
-              style={{
-                width: 7,
-                height: 7,
-                borderRadius: '50%',
-                background: wsStatus === 'connected' ? '#10B981' : '#F59E0B',
-                display: 'inline-block',
-              }}
-            />
-            <span>{wsStatus === 'connected' ? 'WS LIVE' : 'SYNC'}</span>
-          </div>
+            ● {wsStatus === 'connected' ? 'Live' : 'Sync'} · {filteredNews.length}
+          </span>
         </div>
       </div>
 
-      {/* TAB 1: GLOBAL MAP + INSTITUTION FILTERS + RIGHT BRIEFING DRAWER + LIVE BREAKING WIRE */}
+      {/* TAB 1: CLEAN MAP WORKSPACE (ZERO RED TICKER CLUTTER!) */}
       {activeTab === 'map' && (
         <>
-          <div style={{ position: 'absolute', top: 46, left: 0, right: 0, bottom: 0 }}>
+          <div style={{ position: 'absolute', top: 50, left: 0, right: 0, bottom: 0 }}>
             <WorldMapCanvas
               width={width}
-              height={Math.max(200, height - 46)}
+              height={Math.max(200, height - 50)}
               news={filteredNews}
               institutions={institutions}
               cameraPreset={cameraPreset}
               selectedCountryIso3={selection?.kind === 'country' ? selection.iso3 : undefined}
               selectedInstitutionId={selection?.kind === 'institution' ? selection.id : undefined}
-              pulseCountryIso3={pulseCountryIso3}
               showPulseRings={options.showPulseRings ?? true}
               onSelectCountry={(iso3, name) => setSelection({ kind: 'country', iso3, name })}
               onSelectInstitution={(id) => setSelection({ kind: 'institution', id })}
@@ -456,53 +378,50 @@ export const EuPulseMapPanel: React.FC<Props> = ({ options, data, width, height 
             />
           </div>
 
-          {/* Floating Institution Filter Strip (Top Left below header) */}
-          <div
-            style={{
-              position: 'absolute',
-              top: 56,
-              left: 14,
-              display: 'flex',
-              alignItems: 'center',
-              gap: 5,
-              flexWrap: 'wrap',
-              zIndex: 12,
-            }}
-          >
-            {(['commission', 'parliament', 'council', 'ecb'] as InstitutionId[]).map((id) => {
-              const on = activeInsts.has(id);
-              const color = INSTITUTION_COLORS[id];
-              return (
-                <button
-                  key={id}
-                  type="button"
-                  onClick={() => toggleInst(id)}
-                  title={`Filter ${INSTITUTION_LABELS[id]} (double-click to inspect)`}
-                  onDoubleClick={() => setSelection({ kind: 'institution', id })}
-                  style={{
-                    padding: '4px 9px',
-                    fontSize: 11,
-                    fontWeight: 700,
-                    borderRadius: 4,
-                    cursor: 'pointer',
-                    background: on ? '#141A24' : 'rgba(14,19,27,0.75)',
-                    border: `1px solid ${on ? color : '#2A3444'}`,
-                    color: on ? '#F8FAFC' : '#64748B',
-                  }}
-                >
-                  <span style={{ color, marginRight: 5 }}>●</span>
-                  {INSTITUTION_LABELS[id]}
-                </button>
-              );
-            })}
-            {lastManualRefresh && (
-              <span style={{ fontSize: 10, fontFamily: 'monospace', color: '#34D399', background: '#141A24', padding: '4px 7px', borderRadius: 4, border: '1px solid #065F46' }}>
-                Updated {lastManualRefresh}
-              </span>
-            )}
-          </div>
+          {/* Minimal White Institution Filter Strip (Top Right on Map when drawer closed) */}
+          {!selection && (
+            <div
+              style={{
+                position: 'absolute',
+                top: 64,
+                right: 16,
+                display: 'flex',
+                alignItems: 'center',
+                gap: 5,
+                background: '#FFFFFF',
+                border: '1px solid #CBD5E1',
+                borderRadius: 7,
+                padding: 4,
+                boxShadow: '0 2px 8px rgba(15,23,42,0.08)',
+                zIndex: 12,
+              }}
+            >
+              {(['commission', 'parliament', 'council', 'ecb'] as InstitutionId[]).map((id) => {
+                const on = activeInsts.has(id);
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => toggleInst(id)}
+                    style={{
+                      padding: '4px 9px',
+                      fontSize: 11,
+                      fontWeight: 600,
+                      borderRadius: 5,
+                      border: 'none',
+                      cursor: 'pointer',
+                      background: on ? '#EFF4FB' : 'transparent',
+                      color: on ? '#003399' : '#94A3B8',
+                    }}
+                  >
+                    {INSTITUTION_LABELS[id]}
+                  </button>
+                );
+              })}
+            </div>
+          )}
 
-          {/* Left-Sliding Active Laws & Visual Roadmap Drawer */}
+          {/* Left-Sliding Laws & Progress Roadmap */}
           <LeftLawRoadmapDrawer
             procedures={procedures}
             open={leftLawsOpen}
@@ -514,6 +433,7 @@ export const EuPulseMapPanel: React.FC<Props> = ({ options, data, width, height 
             }}
           />
 
+          {/* Right Country / Institution Inspector */}
           <RightInspectorDrawer
             selection={selection}
             news={filteredNews}
@@ -521,8 +441,8 @@ export const EuPulseMapPanel: React.FC<Props> = ({ options, data, width, height 
             meps={meps}
             politicalGroups={politicalGroups}
             procedures={procedures}
+            apiUrl={apiUrl}
             summarizerMode={summarizerMode}
-            showAiBenchmark={options.showAiBenchmark ?? true}
             onSummarizerModeChange={setSummarizerMode}
             onSelectCountry={(iso3, name) => setSelection({ kind: 'country', iso3, name })}
             onSelectProcedure={(procedureId) => {
@@ -536,50 +456,53 @@ export const EuPulseMapPanel: React.FC<Props> = ({ options, data, width, height 
             <div
               style={{
                 position: 'absolute',
-                top: 94,
-                left: 14,
-                background: '#450A0A',
-                border: '1px solid #DC2626',
+                top: 108,
+                left: 16,
+                background: '#FEF2F2',
+                border: '1px solid #FECACA',
                 borderRadius: 6,
                 padding: '6px 10px',
-                fontSize: 11,
-                color: '#FECACA',
+                fontSize: 11.5,
+                color: '#991B1B',
                 zIndex: 20,
               }}
             >
-              Feed service notice: {sourceError}
+              Feed notice: {sourceError}
             </div>
           )}
 
-          {/* Sondakika-style Continuous Breaking EU News Wire */}
-          <LiveBreakingWire
-            news={filteredNews}
-            wsStatus={wsStatus}
-            lastPulseItem={lastPulse?.highlightedItem}
-            rightInset={selection ? 422 : 12}
-            developerName={devLabel}
-            onSelectItem={(item) => {
-              const firstIso = item.countries[0];
-              if (firstIso) {
-                setSelection({
-                  kind: 'country',
-                  iso3: firstIso,
-                  name: BY_ISO3.get(firstIso)?.name || item.countryNames[0] || firstIso,
-                });
-              } else {
-                setSelection({ kind: 'institution', id: item.institution });
-              }
-            }}
-          />
+          {/* Clean Subtle Developer Attribution (Bottom Right, Zero Clutter) */}
+          {!selection && (
+            <div
+              style={{
+                position: 'absolute',
+                right: 16,
+                bottom: 16,
+                background: 'rgba(255,255,255,0.92)',
+                border: '1px solid #CBD5E1',
+                borderRadius: 6,
+                padding: '5px 11px',
+                fontSize: 11,
+                fontWeight: 700,
+                color: '#003399',
+                boxShadow: '0 2px 8px rgba(15,23,42,0.06)',
+                zIndex: 8,
+              }}
+            >
+              {devLabel}
+            </div>
+          )}
         </>
       )}
 
-      {/* TAB 2: INSTITUTIONS & POLITICAL PARTIES + 720-SEAT HEMICYCLE */}
+      {/* TAB 2: INSTITUTIONS & PARLIAMENT HEMICYCLE */}
       {activeTab === 'institutions' && (
         <InstitutionsHub
           institutions={institutions}
           meps={meps}
           politicalGroups={politicalGroups}
+          procedures={procedures}
+          apiUrl={apiUrl}
           onSelectCountry={(iso3, name) => {
             setActiveTab('map');
             setSelection({ kind: 'country', iso3, name });
@@ -587,7 +510,7 @@ export const EuPulseMapPanel: React.FC<Props> = ({ options, data, width, height 
         />
       )}
 
-      {/* TAB 3: NEW LAWS & VOTES (FULL OLP TRACKER) */}
+      {/* TAB 3: FULL LAWS & ROLL-CALL VOTES */}
       {activeTab === 'laws' && (
         <OlpProcedureTracker
           procedures={procedures}
@@ -600,7 +523,7 @@ export const EuPulseMapPanel: React.FC<Props> = ({ options, data, width, height 
         />
       )}
 
-      {/* TAB 4: EU 101 CITIZEN QUICK GUIDE */}
+      {/* TAB 4: EU 101 CITIZEN GUIDE */}
       {activeTab === 'guide' && (
         <EuCitizenGuide
           institutions={institutions}

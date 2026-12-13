@@ -23,14 +23,12 @@ During my **European Economics and Politics** coursework at **Utrecht University
 
 | Institution / Domain | Official Source | Data Provided |
 | :--- | :--- | :--- |
-| **European Commission** | `https://ec.europa.eu/commission/presscorner/api/rss?language=en` | Live press releases, proposals, trade & competition news |
-| **European Parliament** | `https://www.europarl.europa.eu/rss/doc/press-releases/en.xml` + `press-releases-committees/en.xml` | Live plenary & committee (AFET/DEVE/ENVI) news |
-| **EU Global Aid (ECHO)** | `https://api.reliefweb.int/v1/reports` (ECHO filter) | Live EU humanitarian & Global Gateway operations across Africa, MENA, Asia & Latin America |
-| **European Parliament (MEPs)** | `https://data.europarl.europa.eu/api/v2/meps/show-current` | Official 10th Term MEP open dataset |
-| **European Parliament (Laws)** | `https://data.europarl.europa.eu/api/v2/procedures` | Official legislative procedure metadata |
+| **European Commission** | `ec.europa.eu/commission/presscorner/api/rss` + **Press Corner Search API (2022–2026)** | Live press releases + multi-year paginated historical archive |
+| **European Parliament** | `europarl.europa.eu/rss` + **EP Open Data API v2** (`/meps`, `/meps/{id}`, `/procedures`) + `mepphoto/{id}.jpg` | Live plenary/committee news, 719 official MEP portraits, committee history & legislative files |
 | **Council of the EU** | `https://www.consilium.europa.eu/en/rss/pressreleases.ashx` | Ministerial decisions, QMV mandates, summit conclusions |
 | **European Central Bank** | `https://www.ecb.europa.eu/rss/press.html` | Monetary policy, interest rates, Digital Euro reports |
-| **HowTheyVote.eu** | `https://howtheyvote.eu/api/votes` | Roll-call vote breakdowns by political group |
+| **EU Global Aid (ECHO)** | `https://api.reliefweb.int/v1/reports` (ECHO filter) | Global EU humanitarian & Global Gateway operations across Africa, MENA, Asia & Americas |
+| **HowTheyVote.eu** | `https://howtheyvote.eu/api/votes` (paginated 2023–2026) | Real Plenary roll-call votes by political group across 5 years |
 
 > **Resilience & Error Handling:** `eu-feed-service` aggregates all live sources every 3 minutes and publishes health telemetry per source (`LIVE` vs `CACHE`). If an upstream EU portal temporarily times out or rate-limits during offline grading, the service degrades gracefully to curated reference snapshots without breaking Grafana.
 

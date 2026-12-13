@@ -1,6 +1,6 @@
 import React from 'react';
 import { EuInstitution, PoliticalGroupInfo, WorkspaceTab } from '../types';
-import { EuFlagSvg, InstitutionEmblemSvg } from './EuBranding';
+import { EuFlagImg, InstitutionLogoImg, PoliticalGroupLogoImg } from './EuBranding';
 
 interface Props {
   institutions: EuInstitution[];
@@ -20,52 +20,56 @@ export const EuCitizenGuide: React.FC<Props> = ({
       style={{
         height: '100%',
         overflowY: 'auto',
-        padding: '62px 22px 24px',
-        background: '#0E131B',
-        color: '#E2E8F0',
+        padding: '68px 28px 32px',
+        background: '#F7F9FC',
+        color: '#0F172A',
         display: 'flex',
         flexDirection: 'column',
-        gap: 18,
+        gap: 22,
       }}
     >
-      {/* Hero Explainer */}
+      {/* Hero */}
       <div
         style={{
-          borderBottom: '1px solid #263042',
-          paddingBottom: 14,
+          background: '#FFFFFF',
+          border: '1px solid #E2E8F0',
+          borderTop: '4px solid #003399',
+          borderRadius: 10,
+          padding: 20,
           display: 'flex',
           justifyContent: 'space-between',
           alignItems: 'flex-end',
           flexWrap: 'wrap',
-          gap: 12,
+          gap: 14,
         }}
       >
         <div style={{ maxWidth: 780 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <EuFlagSvg width={28} height={19} />
-            <span style={{ fontSize: 11, fontWeight: 700, color: '#94A3B8', letterSpacing: '0.08em', textTransform: 'uppercase' }}>
-              EU 101 · Citizen Quick Guide
+          <div style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
+            <EuFlagImg width={30} height={20} />
+            <span style={{ fontSize: 11, fontWeight: 700, color: '#003399', letterSpacing: '0.07em', textTransform: 'uppercase' }}>
+              EU 101 · Citizen Guide
             </span>
           </div>
-          <h2 style={{ margin: '4px 0 6px', fontSize: 22, fontFamily: 'Georgia, serif', color: '#F8FAFC' }}>
-            New to the European Union? Here is how it actually works in 60 seconds.
+          <h2 style={{ margin: '8px 0 8px', fontSize: 23, fontFamily: 'Georgia, serif', color: '#0F172A' }}>
+            New to the European Union? How it works in 60 seconds.
           </h2>
-          <p style={{ margin: 0, fontSize: 13, color: '#CBD5E1', lineHeight: 1.55 }}>
-            The EU is a political and economic union of <strong>27 European countries</strong> (~450 million people) that share a Single Market, common trade rules, and—for 20 countries—the Euro currency. Instead of one president or one parliament deciding alone, power is split across <strong>four institutions</strong> that check and balance each other.
+          <p style={{ margin: 0, fontSize: 13.5, color: '#334155', lineHeight: 1.6 }}>
+            The European Union unites <strong>27 member countries</strong> (~450 million citizens) under a shared Single Market, common laws, and—for 20 countries—the Euro. Instead of one government deciding alone, four distinct institutions propose, debate, amend, and enforce European policy.
           </p>
         </div>
+
         <div style={{ display: 'flex', gap: 8 }}>
           <button
             type="button"
             onClick={() => onNavigateTab('institutions')}
             style={{
-              padding: '7px 12px',
+              padding: '8px 14px',
               fontSize: 12,
-              fontWeight: 600,
-              background: '#2563EB',
+              fontWeight: 700,
+              background: '#003399',
               border: 'none',
-              borderRadius: 5,
-              color: '#FFF',
+              borderRadius: 6,
+              color: '#FFFFFF',
               cursor: 'pointer',
             }}
           >
@@ -75,165 +79,148 @@ export const EuCitizenGuide: React.FC<Props> = ({
             type="button"
             onClick={() => onNavigateTab('laws')}
             style={{
-              padding: '7px 12px',
+              padding: '8px 14px',
               fontSize: 12,
-              fontWeight: 600,
-              background: '#1E293B',
-              border: '1px solid #334155',
-              borderRadius: 5,
-              color: '#F8FAFC',
+              fontWeight: 700,
+              background: '#FFFFFF',
+              border: '1px solid #CBD5E1',
+              borderRadius: 6,
+              color: '#0F172A',
               cursor: 'pointer',
             }}
           >
-            Track Active EU Laws →
+            Track EU Laws →
           </button>
         </div>
       </div>
 
-      {/* 1. The 4 EU Organs in Plain English */}
+      {/* 1. The 4 EU Organs */}
       <div>
-        <h3 style={{ margin: '0 0 10px', fontSize: 14, fontWeight: 700, color: '#F8FAFC' }}>
+        <h3 style={{ margin: '0 0 12px', fontSize: 15, fontWeight: 700, color: '#0F172A' }}>
           1. The 4 EU Organs — Who Does What?
         </h3>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 12 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(245px, 1fr))', gap: 14 }}>
           {institutions.map((inst) => (
             <div
               key={inst.id}
               style={{
-                background: '#141A24',
-                border: '1px solid #263042',
-                borderTop: `3px solid ${inst.color}`,
-                borderRadius: 6,
-                padding: 12,
+                background: '#FFFFFF',
+                border: '1px solid #E2E8F0',
+                borderRadius: 8,
+                padding: 15,
                 display: 'flex',
                 flexDirection: 'column',
-                gap: 6,
+                gap: 8,
               }}
             >
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
-                  <InstitutionEmblemSvg id={inst.id} size={22} />
-                  <strong style={{ fontSize: 14, color: '#F8FAFC' }}>{inst.name}</strong>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <InstitutionLogoImg id={inst.id} size={28} />
+                  <strong style={{ fontSize: 14, color: '#0F172A' }}>{inst.name}</strong>
                 </div>
-                <span style={{ fontSize: 10.5, fontFamily: 'monospace', color: '#94A3B8' }}>{inst.city}</span>
+                <span style={{ fontSize: 10.5, fontFamily: 'monospace', color: '#64748B' }}>{inst.city}</span>
               </div>
-              <div style={{ fontSize: 12, fontWeight: 600, color: inst.color }}>
-                {inst.plainEnglishTagline}
-              </div>
-              <div style={{ fontSize: 11.5, color: '#CBD5E1', lineHeight: 1.48 }}>
+              <div style={{ fontSize: 12, fontWeight: 600, color: '#003399' }}>{inst.plainEnglishTagline}</div>
+              <div style={{ fontSize: 12, color: '#334155', lineHeight: 1.5 }}>
                 <strong>Who sits here:</strong> {inst.whoSitsHere}
               </div>
-              <div style={{ fontSize: 11.5, color: '#94A3B8', lineHeight: 1.48 }}>
-                <strong>How it affects you:</strong> {inst.citizenImpact}
+              <div style={{ fontSize: 12, color: '#475569', lineHeight: 1.5 }}>
+                <strong>How it affects citizens:</strong> {inst.citizenImpact}
               </div>
             </div>
           ))}
         </div>
       </div>
 
-      {/* 2. How an EU Law Is Made (OLP) */}
-      <div
-        style={{
-          background: '#141A24',
-          border: '1px solid #263042',
-          borderRadius: 6,
-          padding: 14,
-        }}
-      >
-        <h3 style={{ margin: '0 0 8px', fontSize: 14, fontWeight: 700, color: '#F8FAFC' }}>
-          2. How Does a New EU Law Actually Pass? (Ordinary Legislative Procedure)
+      {/* 2. How an EU Law Is Made */}
+      <div style={{ background: '#FFFFFF', border: '1px solid #E2E8F0', borderRadius: 10, padding: 18 }}>
+        <h3 style={{ margin: '0 0 12px', fontSize: 15, fontWeight: 700, color: '#0F172A' }}>
+          2. How Does a New EU Law Pass? (Ordinary Legislative Procedure)
         </h3>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: 10 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(175px, 1fr))', gap: 10 }}>
           {[
-            { step: 'Step 1', title: 'Commission Proposes', desc: 'Only the European Commission can draft and submit a new EU bill (e.g., AI Act, CBAM).' },
-            { step: 'Step 2', title: 'Parliament Committees', desc: 'Specialized MEP committees (Environment, Tech, Foreign Affairs) rewrite & amend the draft.' },
-            { step: 'Step 3', title: 'Plenary Vote (720 MEPs)', desc: 'All political groups vote For, Against, or Abstain in Strasbourg.' },
-            { step: 'Step 4', title: '27 Governments (Council)', desc: 'National ministers adopt their own version by Qualified Majority Voting.' },
-            { step: 'Step 5', title: 'Trilogue Compromise', desc: 'Parliament, Council, and Commission negotiate a single final text together.' },
-            { step: 'Step 6', title: 'Becomes EU Law', desc: 'Both Parliament & Council sign off; published in the Official Journal across all 27 nations.' },
+            { step: 'Step 1', title: 'Commission Proposes', desc: 'Only the European Commission drafts and submits a new EU bill.' },
+            { step: 'Step 2', title: 'EP Committees', desc: 'Specialized MEP committees debate and amend the draft.' },
+            { step: 'Step 3', title: 'Plenary Vote', desc: 'All 720 elected MEPs vote For, Against, or Abstain in Strasbourg.' },
+            { step: 'Step 4', title: 'Council of 27 States', desc: 'National ministers adopt their position by Qualified Majority.' },
+            { step: 'Step 5', title: 'Trilogue Deal', desc: 'Parliament, Council, and Commission negotiate a final compromise.' },
+            { step: 'Step 6', title: 'Becomes EU Law', desc: 'Published in the Official Journal and applies across all 27 states.' },
           ].map((item) => (
-            <div
-              key={item.step}
-              style={{
-                background: '#0E131B',
-                border: '1px solid #263042',
-                borderRadius: 5,
-                padding: '9px 10px',
-              }}
-            >
-              <div style={{ fontSize: 10, fontFamily: 'monospace', color: '#60A5FA', fontWeight: 700 }}>{item.step}</div>
-              <div style={{ fontSize: 12, fontWeight: 700, color: '#F8FAFC', marginTop: 2 }}>{item.title}</div>
-              <div style={{ fontSize: 11, color: '#94A3B8', marginTop: 4, lineHeight: 1.4 }}>{item.desc}</div>
+            <div key={item.step} style={{ background: '#F7F9FC', border: '1px solid #E2E8F0', borderRadius: 6, padding: '10px 12px' }}>
+              <div style={{ fontSize: 10, fontFamily: 'monospace', color: '#003399', fontWeight: 800 }}>{item.step}</div>
+              <div style={{ fontSize: 12.5, fontWeight: 700, color: '#0F172A', marginTop: 2 }}>{item.title}</div>
+              <div style={{ fontSize: 11.5, color: '#475569', marginTop: 4, lineHeight: 1.45 }}>{item.desc}</div>
             </div>
           ))}
         </div>
       </div>
 
-      {/* 3. Why the EU Appears in Africa, MENA, Asia & Americas */}
+      {/* 3. Global EU Reach */}
       <div
         style={{
-          background: '#141A24',
-          border: '1px solid #263042',
-          borderRadius: 6,
-          padding: 14,
+          background: '#FFFFFF',
+          border: '1px solid #E2E8F0',
+          borderRadius: 10,
+          padding: 18,
           display: 'flex',
           justifyContent: 'space-between',
           alignItems: 'center',
           flexWrap: 'wrap',
-          gap: 12,
+          gap: 14,
         }}
       >
         <div style={{ maxWidth: 760 }}>
-          <h3 style={{ margin: '0 0 6px', fontSize: 14, fontWeight: 700, color: '#F8FAFC' }}>
-            3. Why Does the EU Show Up in Africa, the Middle East, Asia & Latin America?
+          <h3 style={{ margin: '0 0 6px', fontSize: 15, fontWeight: 700, color: '#0F172A' }}>
+            3. Why Does the EU Appear in Africa, MENA, Asia &amp; the Americas?
           </h3>
-          <p style={{ margin: 0, fontSize: 12, color: '#CBD5E1', lineHeight: 1.55 }}>
-            The EU is the world&apos;s largest provider of humanitarian &amp; development aid (<strong>ECHO</strong>) and runs the <strong>€300B Global Gateway</strong> infrastructure program across Africa (e.g., Lobito Rail Corridor in Angola/DR Congo, green hydrogen in South Africa/Namibia, trade pacts with Kenya), alongside trade/climate rules (<strong>CBAM</strong>) impacting Türkiye, China, India, Brazil, and the United States.
+          <p style={{ margin: 0, fontSize: 12.5, color: '#334155', lineHeight: 1.6 }}>
+            The EU is the world&apos;s largest humanitarian aid donor (<strong>ECHO</strong>) and runs the <strong>€300B Global Gateway</strong> infrastructure program across Africa (Lobito Corridor in Angola/DR Congo, green hydrogen in South Africa/Namibia, Kenya trade pact), alongside climate &amp; trade rules (<strong>CBAM</strong>) impacting Türkiye, China, India, Brazil, and the United States.
           </p>
         </div>
         <button
           type="button"
           onClick={onJumpToAfrica}
           style={{
-            padding: '7px 12px',
+            padding: '8px 14px',
             fontSize: 12,
-            fontWeight: 600,
-            background: '#0891B2',
+            fontWeight: 700,
+            background: '#003399',
             border: 'none',
-            borderRadius: 5,
-            color: '#FFF',
+            borderRadius: 6,
+            color: '#FFFFFF',
             cursor: 'pointer',
           }}
         >
-          View EU Projects in Africa on Map →
+          View EU Projects in Africa →
         </button>
       </div>
 
-      {/* 4. Quick Political Spectrum Overview */}
+      {/* 4. Political Families */}
       <div>
-        <h3 style={{ margin: '0 0 8px', fontSize: 14, fontWeight: 700, color: '#F8FAFC' }}>
-          4. Political Families Inside the European Parliament (Left → Right)
+        <h3 style={{ margin: '0 0 10px', fontSize: 15, fontWeight: 700, color: '#0F172A' }}>
+          4. Political Groups Inside the European Parliament (Left → Right)
         </h3>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 10 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 12 }}>
           {politicalGroups.map((g) => (
             <div
               key={g.shortName}
               style={{
-                background: '#141A24',
-                border: '1px solid #263042',
+                background: '#FFFFFF',
+                border: '1px solid #E2E8F0',
                 borderLeft: `4px solid ${g.color}`,
-                borderRadius: 5,
-                padding: '9px 11px',
+                borderRadius: 8,
+                padding: '12px 13px',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 6,
               }}
             >
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <strong style={{ fontSize: 12.5, color: '#F8FAFC' }}>{g.shortName}</strong>
-                <span style={{ fontSize: 10.5, fontFamily: 'monospace', color: '#94A3B8' }}>{g.seats} seats</span>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                <PoliticalGroupLogoImg group={g.shortName} height={22} />
+                <span style={{ fontSize: 11, fontFamily: 'monospace', fontWeight: 700, color: '#475569' }}>{g.seats} seats</span>
               </div>
-              <div style={{ fontSize: 10.5, color: g.color, fontWeight: 600, marginTop: 2 }}>{g.ideology}</div>
-              <div style={{ fontSize: 11, color: '#CBD5E1', marginTop: 5, lineHeight: 1.42 }}>
-                {g.citizenSummary}
-              </div>
+              <div style={{ fontSize: 12, fontWeight: 700, color: '#0F172A' }}>{g.shortName} · {g.ideology}</div>
+              <div style={{ fontSize: 11.5, color: '#475569', lineHeight: 1.48 }}>{g.citizenSummary}</div>
             </div>
           ))}
         </div>

@@ -105,13 +105,24 @@ export function filterSnapshot(
       : null;
 
   let filteredNews = snapshot.news || [];
+  let filteredProcedures = snapshot.procedures || [];
 
-  // Respect Grafana's top-right Time Range picker!
+  // Respect Grafana's top-right Time Range picker for BOTH news and laws!
   if (range?.fromMs && range?.toMs && range.toMs > range.fromMs) {
     filteredNews = filteredNews.filter((n) => {
       const ts = new Date(n.publishedAt).getTime();
       return ts >= range.fromMs! && ts <= range.toMs!;
     });
+    const spanDays = (range.toMs - range.fromMs) / 86_400_000;
+    if (spanDays >= 20) {
+      const inRangeProcs = filteredProcedures.filter((p) => {
+        const ts = new Date(p.voteResult?.date || p.lastUpdated || Date.now()).getTime();
+        return ts >= range.fromMs! && ts <= range.toMs!;
+      });
+      if (inRangeProcs.length > 0) {
+        filteredProcedures = inRangeProcs;
+      }
+    }
   }
 
   if (instSet) {
@@ -132,6 +143,7 @@ export function filterSnapshot(
     ...snapshot,
     totalAvailableNews: snapshot.totalAvailableNews ?? (snapshot.news || []).length,
     news: filteredNews,
+    procedures: filteredProcedures,
   };
 }
 
@@ -211,7 +223,7 @@ export class EuPulseDataSource extends DataSourceApi<EuPulseQuery, EuPulseDataSo
             apiUrl: this.apiUrl,
             rangeFrom: fromMs,
             rangeTo: toMs,
-            allNewsBaseline: (latestSnapshot.news || []).slice(0, 260),
+            allNewsBaseline: (latestSnapshot.news || []).slice(0, 600),
             lastPulse,
             error: errorMsg,
           }),

@@ -13,10 +13,10 @@ export interface TimelinePanelOptions {
 }
 
 const INST_COLOR: Record<string, string> = {
-  commission: '#2563EB',
-  parliament: '#7C3AED',
-  council: '#D97706',
-  ecb: '#059669',
+  commission: '#003399',
+  parliament: '#6D28D9',
+  council: '#B45309',
+  ecb: '#047857',
 };
 
 const INST_LABEL: Record<string, string> = {
@@ -125,7 +125,7 @@ export const TimelinePanel: React.FC<PanelProps<TimelinePanelOptions>> = ({
 }) => {
   const [category, setCategory] = useState<string>('All');
   const [region, setRegion] = useState<string>('All Regions');
-  const [yearScope, setYearScope] = useState<string>('All (2021–2026)');
+  const [yearScope, setYearScope] = useState<string>('Grafana Range');
   const [search, setSearch] = useState<string>('');
   const [expandedId, setExpandedId] = useState<string | null>(null);
 
@@ -137,7 +137,6 @@ export const TimelinePanel: React.FC<PanelProps<TimelinePanelOptions>> = ({
     [customMeta.allNewsBaseline]
   );
 
-  // Pick dataset based on Year Scope (so users can travel effortlessly back to 2025, 2024, 2023, 2022, 2021!)
   const scopedItems = useMemo(() => {
     if (yearScope === 'Grafana Range') return rangeItems;
     const pool = fullArchiveItems.length >= rangeItems.length ? fullArchiveItems : rangeItems;
@@ -146,7 +145,6 @@ export const TimelinePanel: React.FC<PanelProps<TimelinePanelOptions>> = ({
     return pool.filter((item) => new Date(item.publishedAt).getFullYear() === targetYear);
   }, [yearScope, rangeItems, fullArchiveItems]);
 
-  // Compute live counts per category so every button clearly shows its active count!
   const categoryCounts = useMemo(() => {
     const counts = new Map<string, number>();
     counts.set('All', scopedItems.length);
@@ -180,50 +178,40 @@ export const TimelinePanel: React.FC<PanelProps<TimelinePanelOptions>> = ({
         height,
         display: 'flex',
         flexDirection: 'column',
-        background: '#0E131B',
-        color: '#F1F5F9',
-        fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
+        background: '#F7F9FC',
+        color: '#0F172A',
+        border: '1px solid #E2E8F0',
+        borderRadius: 6,
+        fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif',
         overflow: 'hidden',
       }}
     >
-      {/* Top Bar: Year Travel + Region + Accent-Insensitive Search */}
+      {/* Crisp White Editorial Toolbar */}
       <div
         style={{
-          background: '#11161F',
-          borderBottom: '1px solid #263042',
-          padding: '8px 14px',
+          background: '#FFFFFF',
+          borderBottom: '1px solid #E2E8F0',
+          padding: '12px 18px',
           display: 'flex',
           flexDirection: 'column',
-          gap: 8,
+          gap: 10,
         }}
       >
-        {/* Row 1: EU Flag + Live Badge + Multi-Year Archive Switcher + Region & Search */}
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-            {/* Mini 12-star EU Flag */}
-            <svg width="21" height="14" viewBox="0 0 90 60" style={{ borderRadius: 2, flexShrink: 0 }}>
-              <rect width="90" height="60" fill="#003399" />
-              {Array.from({ length: 12 }, (_, i) => {
-                const a = (-Math.PI / 2) + (i * 2 * Math.PI) / 12;
-                return <circle key={i} cx={45 + 18 * Math.cos(a)} cy={30 + 18 * Math.sin(a)} r={2.6} fill="#FFCC00" />;
-              })}
-            </svg>
-            <span
-              style={{
-                fontSize: 10,
-                fontWeight: 800,
-                padding: '3px 7px',
-                borderRadius: 4,
-                background: '#DC2626',
-                color: '#FFFFFF',
-                letterSpacing: '0.05em',
-              }}
-            >
-              LIVE CHRONOLOGY
+        {/* Row 1: EU Flag + Year Switcher + Region & Search */}
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+            <img
+              src="/public/plugins/mehmet-eupulse-timeline-panel/img/logos/eu_flag.svg"
+              alt="EU Flag"
+              width={24}
+              height={16}
+              style={{ borderRadius: 2 }}
+            />
+            <span style={{ fontSize: 13, fontWeight: 800, color: '#003399' }}>
+              EU Reports Archive
             </span>
 
-            {/* Multi-Year Quick Travel Buttons (2026 down to 2021!) */}
-            <div style={{ display: 'flex', alignItems: 'center', gap: 3, flexWrap: 'wrap', marginLeft: 4 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 4, flexWrap: 'wrap', marginLeft: 4 }}>
               {YEAR_OPTIONS.map((yr) => {
                 const active = yearScope === yr;
                 return (
@@ -232,14 +220,14 @@ export const TimelinePanel: React.FC<PanelProps<TimelinePanelOptions>> = ({
                     type="button"
                     onClick={() => setYearScope(yr)}
                     style={{
-                      padding: '3px 8px',
-                      fontSize: 10.5,
-                      fontWeight: 700,
-                      borderRadius: 4,
+                      padding: '4px 9px',
+                      fontSize: 11,
+                      fontWeight: active ? 700 : 500,
+                      borderRadius: 5,
                       cursor: 'pointer',
-                      border: active ? '1px solid #3B82F6' : '1px solid #2A3444',
-                      background: active ? '#1D4ED8' : '#141A24',
-                      color: active ? '#FFFFFF' : '#CBD5E1',
+                      border: active ? '1px solid #003399' : '1px solid #CBD5E1',
+                      background: active ? '#003399' : '#FFFFFF',
+                      color: active ? '#FFFFFF' : '#334155',
                     }}
                   >
                     {yr}
@@ -253,20 +241,19 @@ export const TimelinePanel: React.FC<PanelProps<TimelinePanelOptions>> = ({
             <select
               value={region}
               onChange={(e) => setRegion(e.target.value)}
-              aria-label="Filter by region"
               style={{
-                minWidth: 155,
-                fontSize: 11.5,
-                padding: '5px 8px',
-                borderRadius: 5,
-                background: '#141A24',
-                border: '1px solid #334155',
-                color: '#F8FAFC',
+                minWidth: 165,
+                fontSize: 12,
+                padding: '6px 9px',
+                borderRadius: 6,
+                background: '#FFFFFF',
+                border: '1px solid #CBD5E1',
+                color: '#0F172A',
                 cursor: 'pointer',
               }}
             >
               {REGIONS.map((r) => (
-                <option key={r} value={r} style={{ background: '#141A24', color: '#F8FAFC' }}>
+                <option key={r} value={r}>
                   Region: {r}
                 </option>
               ))}
@@ -277,20 +264,20 @@ export const TimelinePanel: React.FC<PanelProps<TimelinePanelOptions>> = ({
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search Türkiye, Africa, AI, ECB..."
               style={{
-                width: 210,
-                fontSize: 11.5,
-                padding: '5px 9px',
-                borderRadius: 5,
-                background: '#141A24',
-                border: '1px solid #334155',
-                color: '#F8FAFC',
+                width: 220,
+                fontSize: 12,
+                padding: '6px 10px',
+                borderRadius: 6,
+                background: '#F7F9FC',
+                border: '1px solid #CBD5E1',
+                color: '#0F172A',
               }}
             />
           </div>
         </div>
 
-        {/* Row 2: Clearly Visible Interactive Category Filter Pills with Counts */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap' }}>
+        {/* Row 2: Clean Category Pills with Live Counts */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
           {CATEGORIES.map((cat) => {
             const count = categoryCounts.get(cat) ?? 0;
             const active = category === cat;
@@ -300,28 +287,26 @@ export const TimelinePanel: React.FC<PanelProps<TimelinePanelOptions>> = ({
                 type="button"
                 onClick={() => setCategory(cat)}
                 style={{
-                  padding: '4px 9px',
-                  fontSize: 11,
-                  fontWeight: active ? 700 : 600,
+                  padding: '4px 10px',
+                  fontSize: 11.5,
+                  fontWeight: active ? 700 : 500,
                   borderRadius: 5,
-                  border: active ? '1px solid #3B82F6' : '1px solid #2A3444',
-                  background: active ? '#2563EB' : '#141A24',
-                  color: active ? '#FFFFFF' : count > 0 ? '#E2E8F0' : '#64748B',
+                  border: active ? '1px solid #003399' : '1px solid #E2E8F0',
+                  background: active ? '#EFF4FB' : '#FFFFFF',
+                  color: active ? '#003399' : count > 0 ? '#334155' : '#94A3B8',
                   cursor: 'pointer',
                   display: 'inline-flex',
                   alignItems: 'center',
-                  gap: 5,
+                  gap: 6,
                 }}
               >
                 <span>{cat}</span>
                 <span
                   style={{
-                    fontSize: 9.5,
+                    fontSize: 10,
                     fontFamily: 'monospace',
-                    padding: '0 4px',
-                    borderRadius: 3,
-                    background: active ? 'rgba(255,255,255,0.2)' : '#0E131B',
-                    color: active ? '#FFFFFF' : '#94A3B8',
+                    fontWeight: 700,
+                    color: active ? '#003399' : '#64748B',
                   }}
                 >
                   {count}
@@ -332,12 +317,11 @@ export const TimelinePanel: React.FC<PanelProps<TimelinePanelOptions>> = ({
         </div>
       </div>
 
-      {/* Scrollable Hour-by-Hour / Day-by-Day Chronological Grid */}
-      <div style={{ flex: 1, overflowY: 'auto', padding: '14px 16px', display: 'flex', flexDirection: 'column', gap: 18 }}>
+      {/* Breathable Scrollable Hour-by-Hour / Day-by-Day Editorial Grid */}
+      <div style={{ flex: 1, overflowY: 'auto', padding: '18px 20px', display: 'flex', flexDirection: 'column', gap: 22 }}>
         {buckets.length === 0 ? (
-          <div style={{ fontSize: 12.5, color: '#94A3B8', padding: 24, textAlign: 'center' }}>
-            No EU bulletins match <strong>{category}</strong> / <strong>{region}</strong>
-            {search ? ` / "${search}"` : ''} in <strong>{yearScope}</strong>. Try switching to{' '}
+          <div style={{ fontSize: 13, color: '#64748B', padding: 28, textAlign: 'center' }}>
+            No EU bulletins match this filter.{' '}
             <button
               type="button"
               onClick={() => {
@@ -347,90 +331,74 @@ export const TimelinePanel: React.FC<PanelProps<TimelinePanelOptions>> = ({
                 setSearch('');
               }}
               style={{
-                background: '#2563EB',
+                background: '#003399',
                 border: 'none',
-                borderRadius: 4,
-                color: '#FFF',
-                padding: '3px 8px',
+                borderRadius: 5,
+                color: '#FFFFFF',
+                padding: '5px 10px',
                 cursor: 'pointer',
                 fontWeight: 700,
-                marginLeft: 4,
+                marginLeft: 6,
               }}
             >
-              Reset All Filters
+              Reset Filters
             </button>
           </div>
         ) : (
           buckets.map((bucket) => (
-            <div key={bucket.key} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <div key={bucket.key} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
               <div
                 style={{
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'space-between',
-                  borderBottom: '1px solid #263042',
-                  paddingBottom: 5,
+                  borderBottom: '1px solid #CBD5E1',
+                  paddingBottom: 6,
                 }}
               >
-                <span style={{ fontSize: 13.5, fontWeight: 700, fontFamily: 'Georgia, serif', color: '#F8FAFC' }}>
+                <span style={{ fontSize: 15, fontWeight: 700, fontFamily: 'Georgia, serif', color: '#0F172A' }}>
                   {bucket.label}
                 </span>
-                <span style={{ fontSize: 10.5, fontFamily: 'monospace', color: '#94A3B8' }}>
+                <span style={{ fontSize: 11, fontFamily: 'monospace', color: '#64748B' }}>
                   {bucket.items.length} report{bucket.items.length > 1 ? 's' : ''}
                 </span>
               </div>
 
-              <div
-                style={{
-                  display: 'grid',
-                  gridTemplateColumns: 'repeat(auto-fill, minmax(275px, 1fr))',
-                  gap: 11,
-                }}
-              >
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(290px, 1fr))', gap: 14 }}>
                 {bucket.items.map((item) => {
-                  const color = INST_COLOR[item.institution] || '#2563EB';
+                  const color = INST_COLOR[item.institution] || '#003399';
                   const isOpen = expandedId === item.id;
                   return (
                     <div
                       key={item.id}
                       style={{
-                        background: '#141A24',
-                        border: '1px solid #263042',
+                        background: '#FFFFFF',
+                        border: '1px solid #E2E8F0',
                         borderTop: `3px solid ${color}`,
-                        borderRadius: 6,
-                        padding: '10px 12px',
+                        borderRadius: 8,
+                        padding: '13px 14px',
                         display: 'flex',
                         flexDirection: 'column',
                         justifyContent: 'space-between',
-                        gap: 8,
+                        gap: 10,
                       }}
                     >
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
                           <span
                             style={{
                               fontSize: 10.5,
                               fontFamily: 'monospace',
-                              fontWeight: 800,
-                              padding: '2px 6px',
-                              borderRadius: 4,
-                              background: '#0E131B',
-                              border: '1px solid #334155',
-                              color: '#F8FAFC',
-                            }}
-                          >
-                            ⏱ {formatClockBadge(item.publishedAt)}
-                          </span>
-                          <span
-                            style={{
-                              fontSize: 9.5,
                               fontWeight: 700,
-                              padding: '2px 6px',
-                              borderRadius: 3,
-                              background: `${color}24`,
-                              color,
+                              padding: '2px 7px',
+                              borderRadius: 4,
+                              background: '#F1F5F9',
+                              color: '#334155',
                             }}
                           >
+                            {formatClockBadge(item.publishedAt)}
+                          </span>
+                          <span style={{ fontSize: 10.5, fontWeight: 700, color }}>
                             {INST_LABEL[item.institution] || item.institution}
                           </span>
                         </div>
@@ -440,62 +408,43 @@ export const TimelinePanel: React.FC<PanelProps<TimelinePanelOptions>> = ({
                           target="_blank"
                           rel="noopener noreferrer"
                           style={{
-                            fontSize: 13,
+                            fontSize: 13.5,
                             fontWeight: 700,
-                            color: '#F8FAFC',
+                            color: '#0F172A',
                             textDecoration: 'none',
-                            lineHeight: 1.38,
+                            lineHeight: 1.42,
                           }}
                         >
                           {item.title}
                         </a>
 
-                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
-                          <span
-                            style={{
-                              fontSize: 9.5,
-                              padding: '1px 6px',
-                              borderRadius: 3,
-                              background: '#1E293B',
-                              color: '#93C5FD',
-                              fontWeight: 600,
-                            }}
-                          >
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5 }}>
+                          <span style={{ fontSize: 10, padding: '2px 7px', borderRadius: 4, background: '#EFF4FB', color: '#003399', fontWeight: 600 }}>
                             {item.region}
                           </span>
                           {item.countryNames.slice(0, 3).map((cn) => (
                             <span
                               key={cn}
-                              style={{
-                                fontSize: 9.5,
-                                padding: '1px 6px',
-                                borderRadius: 3,
-                                background: '#0E131B',
-                                border: '1px solid #263042',
-                                color: '#FCD34D',
-                              }}
+                              style={{ fontSize: 10, padding: '2px 7px', borderRadius: 4, background: '#F8FAFC', border: '1px solid #E2E8F0', color: '#334155' }}
                             >
                               {cn}
                             </span>
                           ))}
-                          <span style={{ fontSize: 9.5, color: '#94A3B8', alignSelf: 'center' }}>
-                            · {item.policyArea}
-                          </span>
                         </div>
 
                         {options.showAiSummaries !== false && isOpen && (
                           <div
                             style={{
-                              background: '#0E131B',
-                              borderLeft: '2px solid #2563EB',
-                              padding: '6px 8px',
+                              background: '#F7F9FC',
+                              borderLeft: '3px solid #003399',
+                              padding: '8px 10px',
                               borderRadius: 4,
-                              fontSize: 11,
-                              color: '#CBD5E1',
-                              lineHeight: 1.45,
+                              fontSize: 12,
+                              color: '#334155',
+                              lineHeight: 1.5,
                             }}
                           >
-                            <strong style={{ color: '#60A5FA', fontSize: 9.5, display: 'block', marginBottom: 2 }}>
+                            <strong style={{ color: '#003399', fontSize: 10, display: 'block', marginBottom: 2 }}>
                               AI BRIEF
                             </strong>
                             {quickClientSummary(item.title, item.description)}
@@ -503,27 +452,27 @@ export const TimelinePanel: React.FC<PanelProps<TimelinePanelOptions>> = ({
                         )}
                       </div>
 
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingTop: 4, borderTop: '1px solid #1E2736' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingTop: 6, borderTop: '1px solid #F1F5F9' }}>
                         <button
                           type="button"
                           onClick={() => setExpandedId(isOpen ? null : item.id)}
                           style={{
-                            fontSize: 10.5,
-                            fontWeight: 600,
+                            fontSize: 11,
+                            fontWeight: 700,
                             background: 'none',
                             border: 'none',
-                            color: '#60A5FA',
+                            color: '#003399',
                             cursor: 'pointer',
                             padding: 0,
                           }}
                         >
-                          {isOpen ? 'Hide AI Brief ▴' : 'AI Brief ▾'}
+                          {isOpen ? 'Hide AI Brief ▴' : 'Read AI Brief ▾'}
                         </button>
                         <a
                           href={item.url}
                           target="_blank"
                           rel="noopener noreferrer"
-                          style={{ fontSize: 10.5, color: '#94A3B8', textDecoration: 'none' }}
+                          style={{ fontSize: 11, color: '#64748B', textDecoration: 'none', fontWeight: 500 }}
                         >
                           Official Source ↗
                         </a>
@@ -540,19 +489,19 @@ export const TimelinePanel: React.FC<PanelProps<TimelinePanelOptions>> = ({
       {/* Footer */}
       <div
         style={{
-          background: '#11161F',
-          borderTop: '1px solid #263042',
-          padding: '5px 14px',
+          background: '#FFFFFF',
+          borderTop: '1px solid #E2E8F0',
+          padding: '7px 18px',
           display: 'flex',
           justifyContent: 'space-between',
-          fontSize: 10.5,
-          color: '#94A3B8',
+          fontSize: 11,
+          color: '#64748B',
         }}
       >
         <span>
-          Showing <strong>{filtered.length}</strong> reports ({yearScope}) — click any year above to travel back to 2021
+          Showing <strong>{filtered.length}</strong> official EU reports ({yearScope})
         </span>
-        <strong style={{ color: '#93C5FD' }}>★ {options.developerName || 'Developed by Mehmet Durmaz'}</strong>
+        <strong style={{ color: '#003399' }}>{options.developerName || 'Developed by Mehmet Durmaz'}</strong>
       </div>
     </div>
   );

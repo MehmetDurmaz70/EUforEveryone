@@ -1,24 +1,24 @@
 {
   "uid": "eu-pulse-overview",
-  "title": "EUforCitizens — Global Map, Chronological EU Wire & Legislative Roadmap",
+  "title": "EUforCitizens — European Union Global & Legislative Observatory",
   "description": "MIS 233 Advanced Web Development (Boğaziçi University) x European Economics & Politics (Utrecht University) — Developed by Mehmet Durmaz",
   "tags": ["eu-for-citizens", "mis233", "european-union", "ai", "websocket"],
   "timezone": "browser",
   "schemaVersion": 39,
-  "version": 3,
+  "version": 4,
   "time": {
-    "from": "now-1y",
+    "from": "now-5y",
     "to": "now"
   },
-  "refresh": "30s",
+  "refresh": "1m",
   "editable": true,
-  "style": "dark",
+  "style": "light",
   "panels": [
     {
       "id": 1,
       "type": "mehmet-eupulse-map-panel",
-      "title": "EUforCitizens — Global Map, Left Law Roadmap, Parliament Hemicycle & EU 101",
-      "gridPos": { "x": 0, "y": 0, "w": 24, "h": 20 },
+      "title": "EUforCitizens — Interactive Map, Parliament & Active Legislation",
+      "gridPos": { "x": 0, "y": 0, "w": 24, "h": 21 },
       "datasource": {
         "type": "mehmet-eupulse-datasource",
         "uid": "eupulse-live-ds"
@@ -29,7 +29,7 @@
           "institutions": ["commission", "parliament", "council", "ecb"],
           "policyArea": "All",
           "useWebSocket": true,
-          "limit": 300
+          "limit": 600
         }
       ],
       "options": {
@@ -37,15 +37,15 @@
         "defaultView": "world",
         "summarizerMode": "textrank",
         "showPulseRings": true,
-        "accentColor": "#2563EB",
-        "showAiBenchmark": true
+        "accentColor": "#003399",
+        "showAiBenchmark": false
       }
     },
     {
       "id": 3,
       "type": "mehmet-eupulse-timeline-panel",
-      "title": "EU Chronological News & Global Reports Wire (Scroll Hour-by-Hour & Day-by-Day)",
-      "gridPos": { "x": 0, "y": 20, "w": 24, "h": 15 },
+      "title": "EU Chronological Reports & Decisions Archive (2021–2026)",
+      "gridPos": { "x": 0, "y": 21, "w": 24, "h": 17 },
       "datasource": {
         "type": "mehmet-eupulse-datasource",
         "uid": "eupulse-live-ds"
@@ -56,36 +56,12 @@
           "institutions": ["commission", "parliament", "council", "ecb"],
           "policyArea": "All",
           "useWebSocket": true,
-          "limit": 300
+          "limit": 600
         }
       ],
       "options": {
         "developerName": "Developed by Mehmet Durmaz",
         "showAiSummaries": true
-      }
-    },
-    {
-      "id": 2,
-      "type": "mehmet-eupulse-convergence-panel",
-      "title": "EU Institutional Alignment, Live Browser AI Summary Demo & Active Laws Progress",
-      "gridPos": { "x": 0, "y": 35, "w": 24, "h": 11 },
-      "datasource": {
-        "type": "mehmet-eupulse-datasource",
-        "uid": "eupulse-live-ds"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "institutions": ["commission", "parliament", "council", "ecb"],
-          "policyArea": "All",
-          "useWebSocket": true,
-          "limit": 300
-        }
-      ],
-      "options": {
-        "developerName": "Developed by Mehmet Durmaz",
-        "similarityThreshold": 0.15,
-        "showMethodComparison": true
       }
     }
   ]

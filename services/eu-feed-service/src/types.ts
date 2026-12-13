@@ -48,8 +48,29 @@ export interface MepMember {
   nationalParty?: string;
   committee?: string;
   role?: string;
+  photoUrl?: string;
   bio?: string;
   profileUrl?: string;
+}
+
+export interface MepDetailedProfile {
+  id: string;
+  fullName: string;
+  countryCode: string;
+  countryName: string;
+  politicalGroup: string;
+  photoUrl?: string;
+  profileUrl?: string;
+  birthDate?: string;
+  placeOfBirth?: string;
+  homepage?: string;
+  totalMemberships: number;
+  committeeRoles: number;
+  delegationRoles: number;
+  leadershipRoles: number;
+  activeSinceYear: number;
+  recentRoles: string[];
+  fetchedLive: boolean;
 }
 
 export interface InstitutionMember {
@@ -58,6 +79,7 @@ export interface InstitutionMember {
   countryName: string;
   role: string;
   partyFamily: string;
+  photoUrl?: string;
   bio?: string;
 }
 

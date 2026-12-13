@@ -5,7 +5,7 @@ import { feature } from 'topojson-client';
 import worldAtlas from 'world-atlas/countries-110m.json';
 import { BY_NUMERIC_ID, INSTITUTION_COLORS, INSTITUTION_LABELS } from '../data/countryLookup';
 import { EuInstitution, EuNewsItem, InstitutionId, MapCameraPreset } from '../types';
-import { MapInstitutionPinGlyph } from './EuBranding';
+import { INSTITUTION_LOGO_URL } from './EuBranding';
 
 interface Props {
   width: number;
@@ -15,7 +15,6 @@ interface Props {
   cameraPreset: MapCameraPreset;
   selectedCountryIso3?: string;
   selectedInstitutionId?: InstitutionId;
-  pulseCountryIso3?: string;
   showPulseRings: boolean;
   onSelectCountry: (iso3: string, name: string) => void;
   onSelectInstitution: (id: InstitutionId) => void;
@@ -30,16 +29,17 @@ interface HoverState {
   badges: Array<{ label: string; color: string }>;
 }
 
+// Clear city pin separation for Brussels (Commission & Council), Strasbourg (Parliament), Frankfurt (ECB)
 const INSTITUTION_OFFSETS: Record<InstitutionId, [number, number]> = {
-  commission: [-12, -8],
-  council: [12, 8],
+  commission: [-16, -12],
+  council: [16, 12],
   parliament: [0, 0],
-  ecb: [0, 0],
+  ecb: [10, -4],
 };
 
 const CAMERA_CONFIG: Record<MapCameraPreset, { label: string; center: [number, number]; scaleMult: number }> = {
-  world: { label: 'World', center: [14, 14], scaleMult: 0.2 },
-  europe: { label: 'Europe', center: [12, 50.5], scaleMult: 1.15 },
+  world: { label: 'World', center: [14, 15], scaleMult: 0.2 },
+  europe: { label: 'Europe', center: [11, 50.5], scaleMult: 1.18 },
   africa: { label: 'Africa', center: [20, 2], scaleMult: 0.62 },
   mena: { label: 'MENA', center: [32, 27], scaleMult: 0.95 },
   asia: { label: 'Asia', center: [92, 24], scaleMult: 0.52 },
@@ -54,8 +54,6 @@ export const WorldMapCanvas: React.FC<Props> = ({
   cameraPreset,
   selectedCountryIso3,
   selectedInstitutionId,
-  pulseCountryIso3,
-  showPulseRings,
   onSelectCountry,
   onSelectInstitution,
   onCameraPresetChange,
@@ -88,7 +86,7 @@ export const WorldMapCanvas: React.FC<Props> = ({
     const cfg = CAMERA_CONFIG[cameraPreset] || CAMERA_CONFIG.world;
     const baseScale =
       cameraPreset === 'world'
-        ? Math.min(width / 5.2, height / 2.7) * zoomFactor
+        ? Math.min(width / 5.2, height / 2.65) * zoomFactor
         : Math.min(width, height) * cfg.scaleMult * zoomFactor;
 
     const proj = geoNaturalEarth1()
@@ -130,20 +128,19 @@ export const WorldMapCanvas: React.FC<Props> = ({
     dragStartRef.current = null;
   };
 
+  // Clean European Commission / Editorial Light Map Palette
   const getCountryFill = (numericId: string) => {
     const meta = BY_NUMERIC_ID.get(numericId);
     const iso3 = meta?.iso3;
-    if (iso3 && iso3 === selectedCountryIso3) return '#EAB308';
+    if (iso3 && iso3 === selectedCountryIso3) return '#003399';
     const stat = iso3 ? countryStats.get(iso3) : undefined;
     if (stat && stat.count > 0) {
-      const instCount = stat.institutions.size;
-      if (instCount >= 3) return '#D97706';
-      if (instCount === 2) return '#0891B2';
-      const onlyInst = Array.from(stat.institutions)[0];
-      return INSTITUTION_COLORS[onlyInst] || '#2563EB';
+      if (stat.count >= 6 || stat.institutions.size >= 3) return '#1D4ED8';
+      if (stat.count >= 3 || stat.institutions.size === 2) return '#3B82F6';
+      return '#60A5FA';
     }
-    if (meta?.isEuMember) return '#22324B';
-    return '#181E27';
+    if (meta?.isEuMember) return '#CBDDF7';
+    return '#E5EBF1';
   };
 
   return (
@@ -153,7 +150,7 @@ export const WorldMapCanvas: React.FC<Props> = ({
         width: '100%',
         height: '100%',
         overflow: 'hidden',
-        background: '#0E131B',
+        background: '#F2F6FA',
         cursor: dragging ? 'grabbing' : 'grab',
         userSelect: 'none',
       }}
@@ -166,17 +163,14 @@ export const WorldMapCanvas: React.FC<Props> = ({
         setHover(null);
       }}
     >
-      <style>{`
-        @keyframes eu-radar-ping {
-          0% { r: 5; opacity: 0.85; }
-          100% { r: 19; opacity: 0; }
-        }
-        .eu-radar-ring {
-          animation: eu-radar-ping 2.4s cubic-bezier(0, 0, 0.2, 1) infinite;
-        }
-      `}</style>
-
       <svg width={width} height={height} style={{ display: 'block' }}>
+        <defs>
+          <filter id="pin-shadow" x="-30%" y="-30%" width="160%" height="160%">
+            <feDropShadow dx="0" dy="2" stdDeviation="2.5" floodColor="#0F172A" floodOpacity="0.22" />
+          </filter>
+        </defs>
+
+        {/* Countries */}
         <g>
           {geoFeatures.map((feat: any, idx: number) => {
             const numericId = String(feat.id || '').padStart(3, '0');
@@ -192,16 +186,15 @@ export const WorldMapCanvas: React.FC<Props> = ({
                 key={numericId || idx}
                 d={d}
                 fill={getCountryFill(numericId)}
-                fillOpacity={stat && stat.count > 0 ? (isSelected ? 1 : 0.86) : 0.95}
-                stroke={isSelected ? '#FFFFFF' : meta?.isEuMember ? '#3B5278' : '#262F3D'}
-                strokeWidth={isSelected ? 1.4 : meta?.isEuMember ? 0.75 : 0.45}
-                style={{ transition: 'fill 0.18s ease', cursor: iso3 ? 'pointer' : 'default' }}
+                stroke={isSelected ? '#FFCC00' : meta?.isEuMember ? '#FFFFFF' : '#FFFFFF'}
+                strokeWidth={isSelected ? 1.8 : 0.7}
+                style={{ transition: 'fill 0.16s ease', cursor: iso3 ? 'pointer' : 'default' }}
                 onMouseEnter={(e) => {
                   const rect = e.currentTarget.ownerSVGElement?.getBoundingClientRect();
                   if (!rect) return;
                   const badges: Array<{ label: string; color: string }> = [];
-                  if (meta?.isEuMember) badges.push({ label: 'EU-27', color: '#2563EB' });
-                  else if (meta?.region) badges.push({ label: meta.region, color: '#64748B' });
+                  if (meta?.isEuMember) badges.push({ label: 'EU-27 Member', color: '#003399' });
+                  else if (meta?.region) badges.push({ label: meta.region, color: '#475569' });
                   if (stat) {
                     Array.from(stat.institutions).forEach((inst) => {
                       badges.push({
@@ -215,10 +208,10 @@ export const WorldMapCanvas: React.FC<Props> = ({
                     y: e.clientY - rect.top,
                     title: countryName,
                     subtitle: stat
-                      ? `${stat.count} EU report${stat.count > 1 ? 's' : ''} in selected range`
+                      ? `${stat.count} official EU report${stat.count > 1 ? 's' : ''} — click to read`
                       : meta?.isEuMember
-                      ? 'EU Member State — click for details'
-                      : 'Click to view EU presence & reports',
+                      ? 'EU Member State'
+                      : 'Click to inspect EU relations',
                     badges,
                   });
                 }}
@@ -239,35 +232,7 @@ export const WorldMapCanvas: React.FC<Props> = ({
           })}
         </g>
 
-        {/* Radar pulse rings on multi-institution hotspots & live WebSocket pulse */}
-        {showPulseRings && (
-          <g pointerEvents="none">
-            {geoFeatures.map((feat: any) => {
-              const numericId = String(feat.id || '').padStart(3, '0');
-              const meta = BY_NUMERIC_ID.get(numericId);
-              if (!meta) return null;
-              const stat = countryStats.get(meta.iso3);
-              const isWsPulse = meta.iso3 === pulseCountryIso3;
-              if (!isWsPulse && (!stat || stat.institutions.size < 2)) return null;
-              const centroid = pathGen.centroid(feat);
-              if (!centroid || isNaN(centroid[0]) || isNaN(centroid[1])) return null;
-              return (
-                <g key={`pulse-${meta.iso3}`} transform={`translate(${centroid[0]}, ${centroid[1]})`}>
-                  <circle
-                    className="eu-radar-ring"
-                    r={5}
-                    fill="none"
-                    stroke={isWsPulse ? '#EAB308' : '#22D3EE'}
-                    strokeWidth={1.5}
-                  />
-                  <circle r={2.8} fill={isWsPulse ? '#EAB308' : '#22D3EE'} />
-                </g>
-              );
-            })}
-          </g>
-        )}
-
-        {/* 4 Clickable EU Institution City Pins */}
+        {/* Real Official Wikimedia Logo Medallions at Brussels, Strasbourg & Frankfurt */}
         <g>
           {institutions.map((inst) => {
             const pt = projection(inst.coordinates);
@@ -276,6 +241,7 @@ export const WorldMapCanvas: React.FC<Props> = ({
             const cx = pt[0] + offset[0];
             const cy = pt[1] + offset[1];
             const isSelected = selectedInstitutionId === inst.id;
+            const boxW = isSelected ? 34 : 28;
 
             return (
               <g
@@ -283,6 +249,7 @@ export const WorldMapCanvas: React.FC<Props> = ({
                 transform={`translate(${cx}, ${cy})`}
                 style={{ cursor: 'pointer' }}
                 data-interactive="pin"
+                filter="url(#pin-shadow)"
                 onClick={(e) => {
                   e.stopPropagation();
                   onSelectInstitution(inst.id);
@@ -294,20 +261,38 @@ export const WorldMapCanvas: React.FC<Props> = ({
                     x: e.clientX - rect.left,
                     y: e.clientY - rect.top,
                     title: `${inst.name} (${inst.city})`,
-                    subtitle: inst.plainEnglishTagline || inst.roleSummary.slice(0, 70),
-                    badges: [{ label: inst.shortName, color: inst.color }],
+                    subtitle: inst.plainEnglishTagline || inst.roleSummary.slice(0, 75),
+                    badges: [{ label: inst.city, color: '#003399' }],
                   });
                 }}
                 onMouseLeave={() => setHover(null)}
               >
-                <MapInstitutionPinGlyph id={inst.id} selected={isSelected} />
+                <circle
+                  r={boxW / 2 + 2}
+                  fill="#FFFFFF"
+                  stroke={isSelected ? '#003399' : '#94A3B8'}
+                  strokeWidth={isSelected ? 2.4 : 1.2}
+                />
+                <image
+                  href={INSTITUTION_LOGO_URL[inst.id]}
+                  x={-boxW / 2 + 3}
+                  y={-boxW / 2 + 3}
+                  width={boxW - 6}
+                  height={boxW - 6}
+                  preserveAspectRatio="xMidYMid meet"
+                />
                 <text
-                  y={-14}
+                  y={boxW / 2 + 13}
                   textAnchor="middle"
-                  fill="#F8FAFC"
-                  fontSize={10}
+                  fill="#0F172A"
+                  fontSize={9.5}
                   fontWeight={700}
-                  style={{ paintOrder: 'stroke', stroke: '#0E131B', strokeWidth: 3, pointerEvents: 'none' }}
+                  style={{
+                    paintOrder: 'stroke',
+                    stroke: '#FFFFFF',
+                    strokeWidth: 3.2,
+                    pointerEvents: 'none',
+                  }}
                 >
                   {inst.shortName}
                 </text>
@@ -317,27 +302,27 @@ export const WorldMapCanvas: React.FC<Props> = ({
         </g>
       </svg>
 
-      {/* Global Region Jump Controls (World / Europe / Africa / MENA / Asia / Americas) */}
+      {/* Clean White Region Camera Switcher & Zoom Controls (Bottom Left) */}
       <div
         style={{
           position: 'absolute',
-          left: 14,
-          bottom: 84,
+          left: 16,
+          bottom: 16,
           display: 'flex',
-          flexDirection: 'column',
-          gap: 6,
-          zIndex: 5,
+          alignItems: 'center',
+          gap: 8,
+          flexWrap: 'wrap',
+          zIndex: 6,
         }}
       >
         <div
           style={{
             display: 'flex',
-            flexWrap: 'wrap',
-            gap: 2,
-            background: '#141A24',
-            border: '1px solid #2A3444',
+            background: '#FFFFFF',
+            border: '1px solid #CBD5E1',
             borderRadius: 6,
             padding: 3,
+            boxShadow: '0 2px 8px rgba(15,23,42,0.08)',
           }}
         >
           {(Object.keys(CAMERA_CONFIG) as MapCameraPreset[]).map((key) => (
@@ -346,14 +331,14 @@ export const WorldMapCanvas: React.FC<Props> = ({
               type="button"
               onClick={() => switchCamera(key)}
               style={{
-                padding: '4px 8px',
-                fontSize: 11,
-                fontWeight: 600,
+                padding: '4px 10px',
+                fontSize: 11.5,
+                fontWeight: cameraPreset === key ? 700 : 500,
                 border: 'none',
                 borderRadius: 4,
                 cursor: 'pointer',
-                background: cameraPreset === key ? '#2563EB' : 'transparent',
-                color: cameraPreset === key ? '#FFFFFF' : '#CBD5E1',
+                background: cameraPreset === key ? '#003399' : 'transparent',
+                color: cameraPreset === key ? '#FFFFFF' : '#334155',
               }}
             >
               {CAMERA_CONFIG[key].label}
@@ -361,24 +346,33 @@ export const WorldMapCanvas: React.FC<Props> = ({
           ))}
         </div>
 
-        <div style={{ display: 'flex', gap: 4 }}>
+        <div
+          style={{
+            display: 'flex',
+            background: '#FFFFFF',
+            border: '1px solid #CBD5E1',
+            borderRadius: 6,
+            overflow: 'hidden',
+            boxShadow: '0 2px 8px rgba(15,23,42,0.08)',
+          }}
+        >
           {[
             { label: '+', action: () => setZoomFactor((z) => Math.min(5, Number((z * 1.25).toFixed(2)))) },
             { label: '−', action: () => setZoomFactor((z) => Math.max(0.75, Number((z * 0.8).toFixed(2)))) },
             { label: 'Reset', action: () => switchCamera(cameraPreset) },
-          ].map((btn) => (
+          ].map((btn, i) => (
             <button
               key={btn.label}
               type="button"
               onClick={btn.action}
               style={{
-                padding: '3px 9px',
-                fontSize: 11,
+                padding: '4px 10px',
+                fontSize: 11.5,
                 fontWeight: 600,
-                background: '#141A24',
-                border: '1px solid #2A3444',
-                borderRadius: 5,
-                color: '#E2E8F0',
+                background: '#FFFFFF',
+                border: 'none',
+                borderLeft: i > 0 ? '1px solid #E2E8F0' : 'none',
+                color: '#334155',
                 cursor: 'pointer',
               }}
             >
@@ -388,25 +382,25 @@ export const WorldMapCanvas: React.FC<Props> = ({
         </div>
       </div>
 
-      {/* Hover Tooltip */}
+      {/* Crisp Light Hover Tooltip */}
       {hover && (
         <div
           style={{
             position: 'absolute',
-            left: Math.min(width - 235, hover.x + 14),
+            left: Math.min(width - 240, hover.x + 14),
             top: Math.max(12, hover.y - 12),
-            width: 220,
-            background: '#11161F',
-            border: '1px solid #334155',
-            borderRadius: 6,
-            padding: '8px 10px',
+            width: 225,
+            background: '#FFFFFF',
+            border: '1px solid #CBD5E1',
+            borderRadius: 8,
+            padding: '9px 11px',
             pointerEvents: 'none',
             zIndex: 25,
-            boxShadow: '0 8px 20px rgba(0,0,0,0.45)',
+            boxShadow: '0 8px 24px rgba(15,23,42,0.14)',
           }}
         >
-          <div style={{ fontSize: 12.5, fontWeight: 700, color: '#F8FAFC' }}>{hover.title}</div>
-          <div style={{ fontSize: 11, color: '#94A3B8', marginTop: 2 }}>{hover.subtitle}</div>
+          <div style={{ fontSize: 13, fontWeight: 700, color: '#0F172A' }}>{hover.title}</div>
+          <div style={{ fontSize: 11, color: '#475569', marginTop: 2 }}>{hover.subtitle}</div>
           {hover.badges.length > 0 && (
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginTop: 6 }}>
               {hover.badges.map((b, i) => (
@@ -417,9 +411,9 @@ export const WorldMapCanvas: React.FC<Props> = ({
                     fontWeight: 700,
                     padding: '1px 6px',
                     borderRadius: 3,
-                    background: `${b.color}24`,
+                    background: '#F1F5F9',
                     color: b.color,
-                    border: `1px solid ${b.color}55`,
+                    border: '1px solid #E2E8F0',
                   }}
                 >
                   {b.label}

@@ -2,18 +2,20 @@ import cors from 'cors';
 import express from 'express';
 import http from 'http';
 import { WebSocket, WebSocketServer } from 'ws';
+import { fetchMepDetailedProfile } from './fetchers/epApiFetcher';
 import { EuFeedStore } from './services/feedStore';
 import { InstitutionId } from './types';
 
 const PORT = Number(process.env.PORT || 4000);
 const REFRESH_MS = Number(process.env.REFRESH_INTERVAL_MS || 180_000);
-const PULSE_MS = Number(process.env.WS_PULSE_INTERVAL_MS || 6_000);
+const PULSE_MS = Number(process.env.WS_PULSE_INTERVAL_MS || 8_000);
 
 const app = express();
 app.use(cors());
 app.use(express.json());
 
 const store = new EuFeedStore();
+const portraitUrlCache = new Map<string, string | null>();
 
 function parseFilters(query: express.Request['query']) {
   const instParam = typeof query.institutions === 'string' ? query.institutions : '';
@@ -86,8 +88,51 @@ app.get('/api/meps', (req, res) => {
   res.json({ timestamp: snap.timestamp, total: meps.length, politicalGroups: snap.politicalGroups, meps });
 });
 
-app.get('/api/procedures', (_req, res) => {
-  const snap = store.getSnapshot();
+// Live on-demand EP Open Data v2 MEP detail (real portrait + committee/delegation/role history for Client-Side AI Insight)
+app.get('/api/mep/:id/profile', async (req, res) => {
+  const id = String(req.params.id || '').trim();
+  const member = store.findMepById(id);
+  const profile = await fetchMepDetailedProfile(id, member);
+  res.json(profile);
+});
+
+// Resolves & caches official Wikipedia portrait thumbnail URL for EU Commissioners, Council & ECB leaders
+app.get('/api/portrait', async (req, res) => {
+  const rawName = typeof req.query.name === 'string' ? req.query.name.trim() : '';
+  if (!rawName) {
+    res.status(400).json({ url: null });
+    return;
+  }
+  if (portraitUrlCache.has(rawName)) {
+    res.json({ name: rawName, url: portraitUrlCache.get(rawName) });
+    return;
+  }
+  try {
+    const slug = encodeURIComponent(rawName.replace(/\s+/g, '_'));
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 6000);
+    const r = await fetch(`https://en.wikipedia.org/api/rest_v1/page/summary/${slug}`, {
+      signal: controller.signal,
+      headers: { 'User-Agent': 'EUforCitizens-AcademicStudentProject/2.0 (mailto:durmazmehmet70@gmail.com)' },
+    });
+    clearTimeout(timer);
+    if (!r.ok) {
+      portraitUrlCache.set(rawName, null);
+      res.json({ name: rawName, url: null });
+      return;
+    }
+    const j: any = await r.json();
+    const thumb = j?.thumbnail?.source || j?.originalimage?.source || null;
+    portraitUrlCache.set(rawName, thumb);
+    res.json({ name: rawName, url: thumb });
+  } catch {
+    portraitUrlCache.set(rawName, null);
+    res.json({ name: rawName, url: null });
+  }
+});
+
+app.get('/api/procedures', (req, res) => {
+  const snap = store.getSnapshot(parseFilters(req.query));
   res.json({ timestamp: snap.timestamp, total: snap.procedures.length, procedures: snap.procedures });
 });
 
@@ -98,6 +143,7 @@ app.post('/api/refresh', async (_req, res) => {
     status: 'refreshed',
     timestamp: snap.timestamp,
     newsCount: snap.news.length,
+    procedureCount: snap.procedures.length,
     liveSources: liveCount,
     totalSources: snap.sourceHealth.length,
   });
@@ -146,9 +192,9 @@ async function bootstrap(): Promise<void> {
   });
 
   await store.refreshAll();
-  const health = store.getSnapshot().sourceHealth;
-  console.log('[eu-feed-service] Initial source health:');
-  for (const h of health) {
+  const snap = store.getSnapshot();
+  console.log(`[eu-feed-service] Loaded ${snap.news.length} news (2021-2026), ${snap.meps.length} MEPs, ${snap.procedures.length} laws/votes.`);
+  for (const h of snap.sourceHealth) {
     console.log(`  - ${h.source}: ${h.status.toUpperCase()} (${h.itemCount} items)${h.error ? ` [${h.error}]` : ''}`);
   }
 
