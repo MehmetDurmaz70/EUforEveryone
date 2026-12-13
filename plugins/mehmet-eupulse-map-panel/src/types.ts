@@ -1,0 +1,133 @@
+export type InstitutionId = 'commission' | 'parliament' | 'council' | 'ecb';
+
+export interface EuNewsItem {
+  id: string;
+  institution: InstitutionId;
+  institutionName: string;
+  title: string;
+  description: string;
+  url: string;
+  publishedAt: string;
+  countries: string[];
+  countryNames: string[];
+  policyArea: string;
+  procedureRef?: string;
+  isLiveFetched: boolean;
+}
+
+export interface PoliticalGroupInfo {
+  id: string;
+  shortName: string;
+  fullName: string;
+  color: string;
+  ideology: string;
+  seats: number;
+}
+
+export interface MepMember {
+  id: string;
+  fullName: string;
+  countryCode: string;
+  countryName: string;
+  politicalGroup: string;
+  nationalParty?: string;
+  committee?: string;
+  role?: string;
+}
+
+export interface InstitutionMember {
+  name: string;
+  countryCode: string;
+  countryName: string;
+  role: string;
+  partyFamily: string;
+}
+
+export interface EuInstitution {
+  id: InstitutionId;
+  name: string;
+  shortName: string;
+  city: string;
+  countryCode: string;
+  coordinates: [number, number];
+  color: string;
+  roleSummary: string;
+  olpRole: string;
+  treatyBasis: string;
+  memberCount: number;
+  officialUrl: string;
+  feedUrl: string;
+  leadership: InstitutionMember[];
+}
+
+export type OlpStageKey =
+  | 'commission_proposal'
+  | 'ep_committee'
+  | 'ep_plenary_1st'
+  | 'council_position'
+  | 'trilogue_2nd'
+  | 'adopted';
+
+export interface OlpStage {
+  key: OlpStageKey;
+  label: string;
+  institution: InstitutionId | 'joint';
+  date?: string;
+  status: 'completed' | 'current' | 'upcoming';
+  note: string;
+}
+
+export interface GroupVoteBreakdown {
+  group: string;
+  color: string;
+  forVotes: number;
+  againstVotes: number;
+  abstentions: number;
+}
+
+export interface LegislativeProcedure {
+  id: string;
+  reference: string;
+  title: string;
+  shortTitle: string;
+  policyArea: string;
+  summary: string;
+  affectedCountries: string[];
+  currentStage: OlpStageKey;
+  stages: OlpStage[];
+  voteResult?: {
+    date: string;
+    totalFor: number;
+    totalAgainst: number;
+    totalAbstain: number;
+    passed: boolean;
+    source: string;
+    byGroup: GroupVoteBreakdown[];
+  };
+  officialUrl: string;
+}
+
+export interface SourceHealth {
+  source: string;
+  institution: InstitutionId | 'votes';
+  url: string;
+  status: 'live' | 'fallback';
+  itemCount: number;
+  lastChecked: string;
+  error?: string;
+}
+
+export interface MapPanelOptions {
+  developerName: string;
+  defaultView: 'europe' | 'world';
+  summarizerMode: 'textrank' | 'tfidf';
+  showPulseRings: boolean;
+  showAiBenchmark: boolean;
+  accentColor: string;
+}
+
+export type DrawerSelection =
+  | { kind: 'country'; iso3: string; name: string }
+  | { kind: 'institution'; id: InstitutionId }
+  | { kind: 'legislation'; procedureId?: string }
+  | null;

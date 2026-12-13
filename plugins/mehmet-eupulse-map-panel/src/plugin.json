@@ -1,0 +1,23 @@
+{
+  "$schema": "https://raw.githubusercontent.com/grafana/grafana/main/docs/sources/developers/plugins/plugin.schema.json",
+  "type": "panel",
+  "name": "EU Pulse Map & Legislative Radar",
+  "id": "mehmet-eupulse-map-panel",
+  "info": {
+    "description": "Interactive World & Europe institutional map, 720-seat European Parliament Hemicycle, Ordinary Legislative Procedure (OLP) vote tracker, and client-side AI summarizer.",
+    "author": {
+      "name": "Mehmet Durmaz"
+    },
+    "keywords": ["eu", "map", "hemicycle", "ai", "websocket", "mis233"],
+    "logos": {
+      "small": "img/logo.svg",
+      "large": "img/logo.svg"
+    },
+    "version": "1.0.0",
+    "updated": "2026-12-13"
+  },
+  "dependencies": {
+    "grafanaDependency": ">=10.0.0",
+    "plugins": []
+  }
+}

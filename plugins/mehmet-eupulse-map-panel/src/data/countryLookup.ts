@@ -1,0 +1,103 @@
+export interface CountryMeta {
+  numericId: string;
+  iso3: string;
+  name: string;
+  isEuMember: boolean;
+  region: string;
+}
+
+export const COUNTRY_META_LIST: CountryMeta[] = [
+  // EU-27
+  { numericId: '040', iso3: 'AUT', name: 'Austria', isEuMember: true, region: 'EU-27' },
+  { numericId: '056', iso3: 'BEL', name: 'Belgium', isEuMember: true, region: 'EU-27' },
+  { numericId: '100', iso3: 'BGR', name: 'Bulgaria', isEuMember: true, region: 'EU-27' },
+  { numericId: '191', iso3: 'HRV', name: 'Croatia', isEuMember: true, region: 'EU-27' },
+  { numericId: '196', iso3: 'CYP', name: 'Cyprus', isEuMember: true, region: 'EU-27' },
+  { numericId: '203', iso3: 'CZE', name: 'Czechia', isEuMember: true, region: 'EU-27' },
+  { numericId: '208', iso3: 'DNK', name: 'Denmark', isEuMember: true, region: 'EU-27' },
+  { numericId: '233', iso3: 'EST', name: 'Estonia', isEuMember: true, region: 'EU-27' },
+  { numericId: '246', iso3: 'FIN', name: 'Finland', isEuMember: true, region: 'EU-27' },
+  { numericId: '250', iso3: 'FRA', name: 'France', isEuMember: true, region: 'EU-27' },
+  { numericId: '276', iso3: 'DEU', name: 'Germany', isEuMember: true, region: 'EU-27' },
+  { numericId: '300', iso3: 'GRC', name: 'Greece', isEuMember: true, region: 'EU-27' },
+  { numericId: '348', iso3: 'HUN', name: 'Hungary', isEuMember: true, region: 'EU-27' },
+  { numericId: '372', iso3: 'IRL', name: 'Ireland', isEuMember: true, region: 'EU-27' },
+  { numericId: '380', iso3: 'ITA', name: 'Italy', isEuMember: true, region: 'EU-27' },
+  { numericId: '428', iso3: 'LVA', name: 'Latvia', isEuMember: true, region: 'EU-27' },
+  { numericId: '440', iso3: 'LTU', name: 'Lithuania', isEuMember: true, region: 'EU-27' },
+  { numericId: '442', iso3: 'LUX', name: 'Luxembourg', isEuMember: true, region: 'EU-27' },
+  { numericId: '470', iso3: 'MLT', name: 'Malta', isEuMember: true, region: 'EU-27' },
+  { numericId: '528', iso3: 'NLD', name: 'Netherlands', isEuMember: true, region: 'EU-27' },
+  { numericId: '616', iso3: 'POL', name: 'Poland', isEuMember: true, region: 'EU-27' },
+  { numericId: '620', iso3: 'PRT', name: 'Portugal', isEuMember: true, region: 'EU-27' },
+  { numericId: '642', iso3: 'ROU', name: 'Romania', isEuMember: true, region: 'EU-27' },
+  { numericId: '703', iso3: 'SVK', name: 'Slovakia', isEuMember: true, region: 'EU-27' },
+  { numericId: '705', iso3: 'SVN', name: 'Slovenia', isEuMember: true, region: 'EU-27' },
+  { numericId: '724', iso3: 'ESP', name: 'Spain', isEuMember: true, region: 'EU-27' },
+  { numericId: '752', iso3: 'SWE', name: 'Sweden', isEuMember: true, region: 'EU-27' },
+
+  // Europe & Neighborhood
+  { numericId: '792', iso3: 'TUR', name: 'Türkiye', isEuMember: false, region: 'Europe & Neighborhood' },
+  { numericId: '804', iso3: 'UKR', name: 'Ukraine', isEuMember: false, region: 'Europe & Neighborhood' },
+  { numericId: '826', iso3: 'GBR', name: 'United Kingdom', isEuMember: false, region: 'Europe & Neighborhood' },
+  { numericId: '643', iso3: 'RUS', name: 'Russia', isEuMember: false, region: 'Europe & Neighborhood' },
+  { numericId: '578', iso3: 'NOR', name: 'Norway', isEuMember: false, region: 'Europe & Neighborhood' },
+  { numericId: '756', iso3: 'CHE', name: 'Switzerland', isEuMember: false, region: 'Europe & Neighborhood' },
+  { numericId: '688', iso3: 'SRB', name: 'Serbia', isEuMember: false, region: 'Europe & Neighborhood' },
+  { numericId: '498', iso3: 'MDA', name: 'Moldova', isEuMember: false, region: 'Europe & Neighborhood' },
+  { numericId: '268', iso3: 'GEO', name: 'Georgia', isEuMember: false, region: 'Europe & Neighborhood' },
+  { numericId: '008', iso3: 'ALB', name: 'Albania', isEuMember: false, region: 'Europe & Neighborhood' },
+  { numericId: '499', iso3: 'MNE', name: 'Montenegro', isEuMember: false, region: 'Europe & Neighborhood' },
+  { numericId: '070', iso3: 'BIH', name: 'Bosnia & Herzegovina', isEuMember: false, region: 'Europe & Neighborhood' },
+  { numericId: '807', iso3: 'MKD', name: 'North Macedonia', isEuMember: false, region: 'Europe & Neighborhood' },
+  { numericId: '112', iso3: 'BLR', name: 'Belarus', isEuMember: false, region: 'Europe & Neighborhood' },
+  { numericId: '051', iso3: 'ARM', name: 'Armenia', isEuMember: false, region: 'Europe & Neighborhood' },
+  { numericId: '031', iso3: 'AZE', name: 'Azerbaijan', isEuMember: false, region: 'Europe & Neighborhood' },
+
+  // Global partners
+  { numericId: '840', iso3: 'USA', name: 'United States', isEuMember: false, region: 'Americas' },
+  { numericId: '124', iso3: 'CAN', name: 'Canada', isEuMember: false, region: 'Americas' },
+  { numericId: '076', iso3: 'BRA', name: 'Brazil', isEuMember: false, region: 'Americas' },
+  { numericId: '032', iso3: 'ARG', name: 'Argentina', isEuMember: false, region: 'Americas' },
+  { numericId: '484', iso3: 'MEX', name: 'Mexico', isEuMember: false, region: 'Americas' },
+  { numericId: '862', iso3: 'VEN', name: 'Venezuela', isEuMember: false, region: 'Americas' },
+  { numericId: '376', iso3: 'ISR', name: 'Israel', isEuMember: false, region: 'MENA' },
+  { numericId: '275', iso3: 'PSE', name: 'Palestine', isEuMember: false, region: 'MENA' },
+  { numericId: '818', iso3: 'EGY', name: 'Egypt', isEuMember: false, region: 'MENA' },
+  { numericId: '364', iso3: 'IRN', name: 'Iran', isEuMember: false, region: 'MENA' },
+  { numericId: '760', iso3: 'SYR', name: 'Syria', isEuMember: false, region: 'MENA' },
+  { numericId: '422', iso3: 'LBN', name: 'Lebanon', isEuMember: false, region: 'MENA' },
+  { numericId: '504', iso3: 'MAR', name: 'Morocco', isEuMember: false, region: 'MENA' },
+  { numericId: '788', iso3: 'TUN', name: 'Tunisia', isEuMember: false, region: 'MENA' },
+  { numericId: '682', iso3: 'SAU', name: 'Saudi Arabia', isEuMember: false, region: 'MENA' },
+  { numericId: '156', iso3: 'CHN', name: 'China', isEuMember: false, region: 'Asia-Pacific' },
+  { numericId: '356', iso3: 'IND', name: 'India', isEuMember: false, region: 'Asia-Pacific' },
+  { numericId: '392', iso3: 'JPN', name: 'Japan', isEuMember: false, region: 'Asia-Pacific' },
+  { numericId: '410', iso3: 'KOR', name: 'South Korea', isEuMember: false, region: 'Asia-Pacific' },
+  { numericId: '036', iso3: 'AUS', name: 'Australia', isEuMember: false, region: 'Asia-Pacific' },
+  { numericId: '158', iso3: 'TWN', name: 'Taiwan', isEuMember: false, region: 'Asia-Pacific' },
+  { numericId: '710', iso3: 'ZAF', name: 'South Africa', isEuMember: false, region: 'Sub-Saharan Africa' },
+  { numericId: '566', iso3: 'NGA', name: 'Nigeria', isEuMember: false, region: 'Sub-Saharan Africa' },
+  { numericId: '729', iso3: 'SDN', name: 'Sudan', isEuMember: false, region: 'Sub-Saharan Africa' },
+  { numericId: '180', iso3: 'COD', name: 'DR Congo', isEuMember: false, region: 'Sub-Saharan Africa' },
+  { numericId: '231', iso3: 'ETH', name: 'Ethiopia', isEuMember: false, region: 'Sub-Saharan Africa' },
+];
+
+export const BY_NUMERIC_ID = new Map(COUNTRY_META_LIST.map((c) => [c.numericId, c]));
+export const BY_ISO3 = new Map(COUNTRY_META_LIST.map((c) => [c.iso3, c]));
+
+export const INSTITUTION_COLORS: Record<string, string> = {
+  commission: '#3B82F6',
+  parliament: '#A855F7',
+  council: '#F59E0B',
+  ecb: '#10B981',
+  joint: '#06B6D4',
+};
+
+export const INSTITUTION_LABELS: Record<string, string> = {
+  commission: 'Commission',
+  parliament: 'Parliament',
+  council: 'Council',
+  ecb: 'ECB',
+  joint: 'Joint EU',
+};
