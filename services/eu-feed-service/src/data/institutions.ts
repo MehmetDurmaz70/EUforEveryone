@@ -184,6 +184,7 @@ export const EU_INSTITUTIONS: EuInstitution[] = [
         role: 'President of the European Commission',
         partyFamily: 'EPP',
         bio: 'Former German Defence & Family Minister (CDU) and physician. First woman to lead the European Commission (since 2019), spearheading the European Green Deal, NextGenerationEU, and Competitiveness Compass.',
+        officialProfileUrl: 'https://commission.europa.eu/about/organisation/president_en',
       },
       {
         name: 'Teresa Ribera',
@@ -192,6 +193,7 @@ export const EU_INSTITUTIONS: EuInstitution[] = [
         role: 'EVP — Clean, Just & Competitive Transition',
         partyFamily: 'S&D',
         bio: 'Former Deputy Prime Minister and Ecological Transition Minister of Spain (PSOE). Oversees EU competition enforcement alongside industrial decarbonization and climate policy.',
+        officialProfileUrl: 'https://commission.europa.eu/about/organisation/college-commissioners/teresa-ribera_en',
       },
       {
         name: 'Henna Virkkunen',
@@ -200,6 +202,7 @@ export const EU_INSTITUTIONS: EuInstitution[] = [
         role: 'EVP — Tech Sovereignty, Security & Democracy',
         partyFamily: 'EPP',
         bio: 'Former Finnish Minister of Education and Transport and two-term MEP. Leads EU AI Act implementation, semiconductor strategy, cybersecurity, and digital sovereignty.',
+        officialProfileUrl: 'https://commission.europa.eu/about/organisation/college-commissioners/henna-virkkunen_en',
       },
       {
         name: 'Stéphane Séjourné',
@@ -208,6 +211,7 @@ export const EU_INSTITUTIONS: EuInstitution[] = [
         role: 'EVP — Prosperity & Industrial Strategy',
         partyFamily: 'Renew',
         bio: 'Former French Foreign Minister and former President of the Renew Europe group in Parliament. Drives the EU Clean Industrial Deal and Single Market strategy.',
+        officialProfileUrl: 'https://commission.europa.eu/about/organisation/college-commissioners/stephane-sejourne_en',
       },
       {
         name: 'Kaja Kallas',
@@ -216,6 +220,7 @@ export const EU_INSTITUTIONS: EuInstitution[] = [
         role: 'High Representative / VP — Foreign Affairs & Security',
         partyFamily: 'Renew',
         bio: 'Former Prime Minister of Estonia (2021–2024) and competition lawyer. Chairs the Foreign Affairs Council and represents EU foreign, defence, and global diplomacy worldwide.',
+        officialProfileUrl: 'https://commission.europa.eu/about/organisation/college-commissioners/kaja-kallas_en',
       },
       {
         name: 'Roxana Mînzatu',
@@ -224,6 +229,7 @@ export const EU_INSTITUTIONS: EuInstitution[] = [
         role: 'EVP — Social Rights & Skills',
         partyFamily: 'S&D',
         bio: 'Former Romanian Minister of European Funds and MEP. Leads the Union of Skills, Erasmus+ expansion, quality jobs, and European social cohesion programs.',
+        officialProfileUrl: 'https://commission.europa.eu/about/organisation/college-commissioners/roxana-minzatu_en',
       },
       {
         name: 'Raffaele Fitto',
@@ -232,6 +238,7 @@ export const EU_INSTITUTIONS: EuInstitution[] = [
         role: 'EVP — Cohesion & Reforms',
         partyFamily: 'ECR',
         bio: 'Former Italian Minister for European Affairs and regional governor of Apulia. Coordinates EU regional development funds and national recovery plan reforms.',
+        officialProfileUrl: 'https://commission.europa.eu/about/organisation/college-commissioners/raffaele-fitto_en',
       },
       {
         name: 'Maroš Šefčovič',
@@ -240,6 +247,7 @@ export const EU_INSTITUTIONS: EuInstitution[] = [
         role: 'Commissioner — Trade & Economic Security',
         partyFamily: 'S&D',
         bio: 'Veteran EU diplomat and Commissioner since 2009. Manages EU global trade negotiations (US, China, India, Mercosur, Türkiye Customs Union) and customs modernization.',
+        officialProfileUrl: 'https://commission.europa.eu/about/organisation/college-commissioners/maros-sefcovic_en',
       },
       {
         name: 'Valdis Dombrovskis',
@@ -248,6 +256,7 @@ export const EU_INSTITUTIONS: EuInstitution[] = [
         role: 'Commissioner — Economy & Productivity',
         partyFamily: 'EPP',
         bio: 'Former Prime Minister of Latvia (2009–2014) who guided Latvia into the Eurozone. Oversees EU fiscal rules, economic governance, and regulatory simplification.',
+        officialProfileUrl: 'https://commission.europa.eu/about/organisation/college-commissioners/valdis-dombrovskis_en',
       },
       {
         name: 'Marta Kos',
@@ -256,6 +265,7 @@ export const EU_INSTITUTIONS: EuInstitution[] = [
         role: 'Commissioner — Enlargement',
         partyFamily: 'Renew',
         bio: 'Former Slovenian Ambassador to Germany and Switzerland. Guides EU accession reforms across Ukraine, Moldova, the Western Balkans, and EU–Türkiye engagement.',
+        officialProfileUrl: 'https://commission.europa.eu/about/organisation/college-commissioners/marta-kos_en',
       },
       {
         name: 'Wopke Hoekstra',
@@ -264,6 +274,7 @@ export const EU_INSTITUTIONS: EuInstitution[] = [
         role: 'Commissioner — Climate, Net Zero & Clean Growth',
         partyFamily: 'EPP',
         bio: 'Former Dutch Deputy Prime Minister, Foreign Minister, and Finance Minister (CDA). Leads international COP climate diplomacy, EU ETS, and CBAM implementation.',
+        officialProfileUrl: 'https://commission.europa.eu/about/organisation/college-commissioners/wopke-hoekstra_en',
       },
       {
         name: 'Andrius Kubilius',
@@ -272,6 +283,7 @@ export const EU_INSTITUTIONS: EuInstitution[] = [
         role: 'Commissioner — Defence & Space',
         partyFamily: 'EPP',
         bio: 'Two-time Prime Minister of Lithuania and former MEP. First-ever EU Commissioner for Defence & Space, driving EDIP joint defence procurement and IRIS² satellites.',
+        officialProfileUrl: 'https://commission.europa.eu/about/organisation/college-commissioners/andrius-kubilius_en',
       },
       {
         name: 'Jozef Síkela',
@@ -280,6 +292,7 @@ export const EU_INSTITUTIONS: EuInstitution[] = [
         role: 'Commissioner — International Partnerships (Global Gateway)',
         partyFamily: 'EPP',
         bio: 'Former Czech Industry & Trade Minister and banking executive. Steers the €300B Global Gateway infrastructure program across Africa, Latin America, and Asia.',
+        officialProfileUrl: 'https://commission.europa.eu/about/organisation/college-commissioners/jozef-sikela_en',
       },
       {
         name: 'Hadja Lahbib',
@@ -288,6 +301,7 @@ export const EU_INSTITUTIONS: EuInstitution[] = [
         role: 'Commissioner — Preparedness & Humanitarian Aid (ECHO)',
         partyFamily: 'Renew',
         bio: 'Former Belgian Foreign Minister and award-winning journalist. Directs EU emergency humanitarian aid (ECHO) in Sudan, Gaza, DR Congo, Ukraine, and disaster zones.',
+        officialProfileUrl: 'https://commission.europa.eu/about/organisation/college-commissioners/hadja-lahbib_en',
       },
     ],
   },
@@ -317,6 +331,7 @@ export const EU_INSTITUTIONS: EuInstitution[] = [
         role: 'President of the European Parliament',
         partyFamily: 'EPP',
         bio: 'Maltese lawyer and MEP since 2013; re-elected President of Parliament in 2024 with historic cross-party support. Represents Parliament in EU summits and international diplomacy.',
+        officialProfileUrl: 'https://www.europarl.europa.eu/meps/en/118859',
       },
       {
         name: 'Manfred Weber',
@@ -325,6 +340,7 @@ export const EU_INSTITUTIONS: EuInstitution[] = [
         role: 'Chair — EPP Group (188 seats)',
         partyFamily: 'EPP',
         bio: 'German CSU politician and MEP since 2004. Chairs the largest parliamentary group (EPP) and plays a decisive role in building legislative majorities in Strasbourg.',
+        officialProfileUrl: 'https://www.europarl.europa.eu/meps/en/28229',
       },
       {
         name: 'Iratxe García Pérez',
@@ -333,6 +349,7 @@ export const EU_INSTITUTIONS: EuInstitution[] = [
         role: 'Chair — S&D Group (136 seats)',
         partyFamily: 'S&D',
         bio: 'Spanish PSOE politician and MEP since 2004. Leads the Socialists & Democrats group, advocating social rights, gender equality, and a fair green transition.',
+        officialProfileUrl: 'https://www.europarl.europa.eu/meps/en/28298',
       },
       {
         name: 'Jordan Bardella',
@@ -341,6 +358,7 @@ export const EU_INSTITUTIONS: EuInstitution[] = [
         role: 'Chair — Patriots for Europe (84 seats)',
         partyFamily: 'PfE',
         bio: 'President of France\'s Rassemblement National and MEP since 2019. Chairs the third-largest group in Parliament, campaigning against EU centralization and the Green Deal.',
+        officialProfileUrl: 'https://www.europarl.europa.eu/meps/en/131580',
       },
       {
         name: 'Nicola Procaccini',
@@ -349,6 +367,7 @@ export const EU_INSTITUTIONS: EuInstitution[] = [
         role: 'Co-Chair — ECR Group (78 seats)',
         partyFamily: 'ECR',
         bio: 'Italian Fratelli d\'Italia politician and former mayor of Terracina. Co-chairs the ECR conservative group focusing on national sovereignty, border control, and pragmatic industry policy.',
+        officialProfileUrl: 'https://www.europarl.europa.eu/meps/en/197820',
       },
       {
         name: 'Valérie Hayer',
@@ -357,6 +376,7 @@ export const EU_INSTITUTIONS: EuInstitution[] = [
         role: 'Chair — Renew Europe (77 seats)',
         partyFamily: 'Renew',
         bio: 'French Renaissance MEP and public finance specialist. Leads the centrist Renew Europe group, championing EU budget reform, rule of law, and strategic autonomy.',
+        officialProfileUrl: 'https://www.europarl.europa.eu/meps/en/135511',
       },
       {
         name: 'Terry Reintke',
@@ -365,6 +385,7 @@ export const EU_INSTITUTIONS: EuInstitution[] = [
         role: 'Co-Chair — Greens/EFA (53 seats)',
         partyFamily: 'Greens/EFA',
         bio: 'German political scientist and Green MEP since 2014. Co-chairs Greens/EFA, defending climate targets, digital rights, and democratic rule-of-law safeguards.',
+        officialProfileUrl: 'https://www.europarl.europa.eu/meps/en/103381',
       },
       {
         name: 'Manon Aubry',
@@ -373,6 +394,7 @@ export const EU_INSTITUTIONS: EuInstitution[] = [
         role: 'Co-Chair — The Left (46 seats)',
         partyFamily: 'The Left',
         bio: 'Former Oxfam tax-justice spokesperson and La France Insoumise MEP. Co-chairs The Left, pushing for corporate tax justice, public services, and anti-austerity rules.',
+        officialProfileUrl: 'https://www.europarl.europa.eu/meps/en/197533',
       },
     ],
   },
@@ -402,14 +424,16 @@ export const EU_INSTITUTIONS: EuInstitution[] = [
         role: 'President of the European Council',
         partyFamily: 'S&D',
         bio: 'Former Prime Minister of Portugal (2015–2024) and Mayor of Lisbon. Chairs EU Leaders\' Summits in Brussels, brokering consensus among all 27 heads of state and government.',
+        officialProfileUrl: 'https://www.consilium.europa.eu/en/european-council/president/',
       },
       {
-        name: 'Paschal Donohoe',
-        countryCode: 'IRL',
-        countryName: 'Ireland',
-        role: 'President of the Eurogroup',
-        partyFamily: 'EPP',
-        bio: 'Irish Fine Gael Finance/Public Expenditure Minister. Chairs monthly meetings of the 20 Eurozone finance ministers coordinating fiscal budgets and Banking Union.',
+        name: 'Eurogroup Presidency',
+        countryCode: 'BEL',
+        countryName: 'Eurozone (20 States)',
+        role: 'Chair — Eurozone Finance Ministers',
+        partyFamily: 'Intergovernmental',
+        bio: 'Coordinates monthly meetings of the 20 Eurozone finance ministers on fiscal budgets, inflation resilience, Capital Markets Union, and Banking Union.',
+        officialProfileUrl: 'https://www.consilium.europa.eu/en/council-eu/eurogroup/president/',
       },
       {
         name: 'Foreign Affairs Council (FAC)',
@@ -418,6 +442,7 @@ export const EU_INSTITUTIONS: EuInstitution[] = [
         role: 'Sanctions, Global Diplomacy & Defence',
         partyFamily: 'Intergovernmental',
         bio: 'Brings together all 27 national foreign & defence ministers to adopt EU sanctions packages, crisis missions in Africa & the Red Sea, and Ukraine security support.',
+        officialProfileUrl: 'https://www.consilium.europa.eu/en/council-eu/configurations/fac/',
       },
       {
         name: 'ECOFIN Council',
@@ -426,6 +451,7 @@ export const EU_INSTITUTIONS: EuInstitution[] = [
         role: 'Fiscal Rules, Taxation & EU Budget',
         partyFamily: 'Intergovernmental',
         bio: 'Economic and Financial Affairs configuration representing all 27 member states; co-decides the annual EU budget, financial regulation, and Digital Euro legal framework.',
+        officialProfileUrl: 'https://www.consilium.europa.eu/en/council-eu/configurations/ecofin/',
       },
       {
         name: 'COREPER I & II',
@@ -434,6 +460,7 @@ export const EU_INSTITUTIONS: EuInstitution[] = [
         role: 'Ambassadors Preparing Council Deals',
         partyFamily: 'Intergovernmental',
         bio: 'The Permanent Representatives Committee of 27 EU ambassadors in Brussels who negotiate technical compromises on ~85% of EU legislation before ministers vote.',
+        officialProfileUrl: 'https://www.consilium.europa.eu/en/council-eu/preparatory-bodies/coreper-i/',
       },
     ],
   },
@@ -463,14 +490,16 @@ export const EU_INSTITUTIONS: EuInstitution[] = [
         role: 'President of the ECB',
         partyFamily: 'Independent',
         bio: 'Former Managing Director of the IMF (2011–2019) and French Finance Minister. First woman to head the ECB, steering Eurozone monetary policy through pandemic recovery and post-2022 inflation.',
+        officialProfileUrl: 'https://www.ecb.europa.eu/ecb/decisions/html/cvlagarde.en.html',
       },
       {
-        name: 'Luis de Guindos',
-        countryCode: 'ESP',
-        countryName: 'Spain',
+        name: 'Boris Vujčić',
+        countryCode: 'HRV',
+        countryName: 'Croatia',
         role: 'Vice-President of the ECB',
         partyFamily: 'Independent',
-        bio: 'Economist and former Spanish Minister of Economy and Competitiveness. Oversees ECB financial stability reviews, macroprudential policy, and Eurozone banking risk analysis.',
+        bio: 'Macroeconomist and former Governor of the Croatian National Bank who guided Croatia into the Eurozone. Oversees ECB financial stability reviews and macroprudential policy.',
+        officialProfileUrl: 'https://www.ecb.europa.eu/ecb/decisions/html/cvvujcic.en.html',
       },
       {
         name: 'Philip R. Lane',
@@ -479,6 +508,7 @@ export const EU_INSTITUTIONS: EuInstitution[] = [
         role: 'Executive Board — Chief Economist',
         partyFamily: 'Independent',
         bio: 'Former Governor of the Central Bank of Ireland and Trinity College Dublin professor. Leads ECB macroeconomic forecasting and proposes interest rate decisions to the Governing Council.',
+        officialProfileUrl: 'https://www.ecb.europa.eu/ecb/decisions/html/cvlane.en.html',
       },
       {
         name: 'Isabel Schnabel',
@@ -487,6 +517,7 @@ export const EU_INSTITUTIONS: EuInstitution[] = [
         role: 'Executive Board — Market Operations',
         partyFamily: 'Independent',
         bio: 'German financial economist and former University of Bonn professor. Oversees ECB bond operations, balance sheet normalization, and European capital market integration.',
+        officialProfileUrl: 'https://www.ecb.europa.eu/ecb/decisions/html/cvschnabel.en.html',
       },
       {
         name: 'Piero Cipollone',
@@ -495,6 +526,7 @@ export const EU_INSTITUTIONS: EuInstitution[] = [
         role: 'Executive Board — Payments & Digital Euro',
         partyFamily: 'Independent',
         bio: 'Former Deputy Governor of the Bank of Italy. Leads the Digital Euro technical preparation phase, instant euro payments (SEPA), and European payment sovereignty.',
+        officialProfileUrl: 'https://www.ecb.europa.eu/ecb/decisions/html/cvcipollone.en.html',
       },
       {
         name: 'Frank Elderson',
@@ -503,6 +535,7 @@ export const EU_INSTITUTIONS: EuInstitution[] = [
         role: 'Executive Board — Banking Supervision',
         partyFamily: 'Independent',
         bio: 'Dutch lawyer and former De Nederlandsche Bank executive director. Vice-Chair of the ECB Supervisory Board and pioneer in integrating climate risk into Eurozone bank supervision.',
+        officialProfileUrl: 'https://www.ecb.europa.eu/ecb/decisions/html/cvelderson.en.html',
       },
     ],
   },

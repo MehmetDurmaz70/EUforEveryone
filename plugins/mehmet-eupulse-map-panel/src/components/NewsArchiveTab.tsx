@@ -407,53 +407,11 @@ export const NewsArchiveTab: React.FC<Props> = ({
 
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-            <span style={{ fontSize: 10, fontWeight: 800, color: DW_COLORS.inkSoft, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-              EU Mandate
-            </span>
-            <select
-              value={termId}
-              onChange={(e) => onTermChange(e.target.value as EuTermId)}
-              style={{
-                padding: '4px 8px',
-                borderRadius: 3,
-                border: `1px solid ${DW_COLORS.borderStrong}`,
-                background: '#FFFFFF',
-                color: DW_COLORS.ink,
-                fontSize: 11.5,
-                fontWeight: 600,
-                cursor: 'pointer',
-              }}
-            >
-              {EU_PARLIAMENTARY_TERMS.map((t) => (
-                <option key={t.id} value={t.id}>
-                  {t.label}
-                </option>
-              ))}
-            </select>
-
-            {termId === 'custom' && (
-              <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-                <input
-                  type="date"
-                  value={customFrom}
-                  onChange={(e) => onCustomDatesChange(e.target.value, customTo)}
-                  style={{ fontSize: 11, padding: '2px 6px', borderRadius: 3, border: `1px solid ${DW_COLORS.borderStrong}`, color: DW_COLORS.ink }}
-                />
-                <span style={{ fontSize: 11, color: DW_COLORS.inkSoft }}>to</span>
-                <input
-                  type="date"
-                  value={customTo}
-                  onChange={(e) => onCustomDatesChange(customFrom, e.target.value)}
-                  style={{ fontSize: 11, padding: '2px 6px', borderRadius: 3, border: `1px solid ${DW_COLORS.borderStrong}`, color: DW_COLORS.ink }}
-                />
-              </div>
-            )}
-
             <button
               type="button"
               onClick={() => onSortOrderChange(sortOrder === 'desc' ? 'asc' : 'desc')}
               style={{
-                padding: '4px 9px',
+                padding: '4px 10px',
                 borderRadius: 3,
                 border: `1px solid ${DW_COLORS.euBlue}`,
                 background: '#EFF4FB',
@@ -465,6 +423,22 @@ export const NewsArchiveTab: React.FC<Props> = ({
             >
               {sortOrder === 'desc' ? '↓ Newest First' : '↑ Oldest First (Earliest)'}
             </button>
+
+            <span
+              style={{
+                padding: '3px 8px',
+                borderRadius: 3,
+                background: '#F1F5F9',
+                border: `1px solid ${DW_COLORS.border}`,
+                fontSize: 11,
+                fontWeight: 700,
+                color: DW_COLORS.inkMuted,
+              }}
+            >
+              {termId === 'custom'
+                ? `${customFrom || '1985-01-01'} → ${customTo || 'Now'}`
+                : activeTermMeta?.badgeLabel || 'All Archive (1985–2026)'}
+            </span>
 
             {activeTermMeta && termId !== 'all' && termId !== 'custom' && (
               <span style={{ fontSize: 11, color: DW_COLORS.inkSoft }}>

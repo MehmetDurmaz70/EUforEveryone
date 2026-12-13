@@ -32,7 +32,7 @@ export interface SnapshotFilters {
 
 export class EuFeedStore extends EventEmitter {
   private db = new EuSqliteStore();
-  private news: EuNewsItem[] = [...GLOBAL_ARCHIVE_NEWS];
+  private news: EuNewsItem[] = [];
   private meps: MepMember[] = buildFallbackMeps();
   private procedures: LegislativeProcedure[] = [...FALLBACK_PROCEDURES];
   private sourceHealth: SourceHealth[] = [];
@@ -44,8 +44,6 @@ export class EuFeedStore extends EventEmitter {
     const persistedNews = this.db.getAllDocuments(1500);
     if (persistedNews.length > 0) {
       this.news = persistedNews;
-    } else {
-      this.db.upsertDocuments(GLOBAL_ARCHIVE_NEWS);
     }
 
     const persistedProcs = this.db.getAllProcedures();
@@ -68,15 +66,30 @@ export class EuFeedStore extends EventEmitter {
       fetchHowTheyVoteProcedures(),
     ]);
 
-    // Persist newly fetched documents into SQLite (merging & preserving existing fullText!)
-    const incomingNews: EuNewsItem[] = [
+    // Persist ONLY authentic live-fetched EU documents with valid article URLs.
+    // Never merge synthetic seed items (GLOBAL_ARCHIVE_NEWS) when live EU feeds succeed!
+    const liveIncoming: EuNewsItem[] = [
       ...rssRes.items,
       ...ecArchRes.items,
       ...echoRes.items,
-      ...GLOBAL_ARCHIVE_NEWS,
-    ];
-    this.db.upsertDocuments(incomingNews);
-    this.news = this.db.getAllDocuments(1200);
+    ].filter((item) => {
+      const u = (item.url || '').trim();
+      return (
+        u.startsWith('http') &&
+        !u.includes('presscorner/home/en') &&
+        !u.endsWith('/rss/pressreleases.ashx') &&
+        !u.endsWith('/rss/press.html')
+      );
+    });
+
+    if (liveIncoming.length > 0) {
+      this.db.purgeSyntheticSeedDocuments();
+      this.db.upsertDocuments(liveIncoming);
+      this.news = this.db.getAllDocuments(1500);
+    } else if (this.news.length === 0) {
+      // Strictly offline emergency fallback only when 0 live docs and 0 DB docs exist
+      this.news = [...GLOBAL_ARCHIVE_NEWS];
+    }
 
     if (mepsRes.meps.length >= 100) {
       this.meps = mepsRes.meps;

@@ -163,48 +163,54 @@ async function fetchSingleFeed(feed: FeedConfig): Promise<{ items: EuNewsItem[];
       sliced.slice(0, 6).map((entry: any) => fetchArticleBody(asLink(entry.link) || asText(entry.guid)))
     );
 
-    const items: EuNewsItem[] = sliced.map((entry: any, idx: number) => {
-      const title = asText(entry.title) || `${feed.institutionName} update`;
-      const rawDesc =
-        asText(entry.description) ||
-        asText(entry.summary) ||
-        asText(entry['content:encoded']) ||
-        asText(entry.content) ||
-        '';
-      const fullText = idx < 6 && fullBodies[idx] ? fullBodies[idx] : undefined;
-      const description =
-        rawDesc && rawDesc.toLowerCase() !== title.toLowerCase()
-          ? rawDesc
-          : fullText
-          ? fullText.slice(0, 420)
-          : `${feed.institutionName} published an official bulletin regarding "${title}".`;
-      const url = asLink(entry.link) || asText(entry.guid) || feed.url;
-      const publishedAt = parseDate(
-        entry.pubDate || entry['a10:updated'] || entry['dc:date'] || entry.published || entry.updated,
-        idx
-      );
-      const geo = extractGeoAndPolicy(title, description, feed.institution, fullText || '');
-      const safeId = `${feed.institution}-${idx}-${Buffer.from(title.slice(0, 40)).toString('base64url').slice(0, 14)}`;
+    const items: EuNewsItem[] = sliced
+      .map((entry: any, idx: number): EuNewsItem | null => {
+        const title = asText(entry.title) || `${feed.institutionName} update`;
+        const rawDesc =
+          asText(entry.description) ||
+          asText(entry.summary) ||
+          asText(entry['content:encoded']) ||
+          asText(entry.content) ||
+          '';
+        const fullText = idx < 6 && fullBodies[idx] ? fullBodies[idx] : undefined;
+        const description =
+          rawDesc && rawDesc.toLowerCase() !== title.toLowerCase()
+            ? rawDesc
+            : fullText
+            ? fullText.slice(0, 420)
+            : `${feed.institutionName} published an official bulletin regarding "${title}".`;
+        const candidateUrl = asLink(entry.link) || asText(entry.guid);
+        if (!candidateUrl || !candidateUrl.startsWith('http') || candidateUrl.includes('presscorner/home/en')) {
+          return null;
+        }
+        const url = candidateUrl;
+        const publishedAt = parseDate(
+          entry.pubDate || entry['a10:updated'] || entry['dc:date'] || entry.published || entry.updated,
+          idx
+        );
+        const geo = extractGeoAndPolicy(title, description, feed.institution, fullText || '');
+        const safeId = `${feed.institution}-${idx}-${Buffer.from(title.slice(0, 40)).toString('base64url').slice(0, 14)}`;
 
-      return {
-        id: safeId,
-        institution: feed.institution,
-        institutionName: feed.institutionName,
-        title,
-        description: description.slice(0, 750),
-        fullText,
-        url,
-        publishedAt,
-        countries: geo.countries,
-        countryNames: geo.countryNames,
-        geoScope: geo.geoScope,
-        region: geo.region,
-        regions: geo.regions,
-        policyArea: geo.policyArea,
-        procedureRef: geo.procedureRef,
-        isLiveFetched: true,
-      };
-    });
+        return {
+          id: safeId,
+          institution: feed.institution,
+          institutionName: feed.institutionName,
+          title,
+          description: description.slice(0, 750),
+          fullText,
+          url,
+          publishedAt,
+          countries: geo.countries,
+          countryNames: geo.countryNames,
+          geoScope: geo.geoScope,
+          region: geo.region,
+          regions: geo.regions,
+          policyArea: geo.policyArea,
+          procedureRef: geo.procedureRef,
+          isLiveFetched: true,
+        };
+      })
+      .filter((x): x is EuNewsItem => x !== null);
 
     if (items.length === 0) throw new Error('Parsed 0 items from feed');
 

@@ -39,10 +39,12 @@ function mapEcResource(r: any, idx: number, prefix: string, forcedCountryIso3?: 
     lead && lead.toLowerCase() !== title.toLowerCase()
       ? lead
       : `${title} (${r.docutype?.description || 'Commission Bulletin'} · ${r.refCode || ''}).`;
-  const refSlug = String(r.refCode || '').replace(/\//g, '_').toLowerCase();
+  const refSlug = String(r.refCode || '').replace(/\//g, '_').toLowerCase().trim();
   const itemUrl = refSlug
     ? `https://ec.europa.eu/commission/presscorner/detail/en/${refSlug}`
-    : 'https://ec.europa.eu/commission/presscorner/home/en';
+    : r.ky
+    ? `https://ec.europa.eu/commission/presscorner/detail/en/ip_${String(r.ky)}`
+    : '';
 
   const parsed = new Date(
     `${r.eventDate}T${String(9 + (idx % 9)).padStart(2, '0')}:${String((idx * 7) % 60).padStart(2, '0')}:00.000Z`
@@ -128,7 +130,8 @@ async function fetchEcPage(pageNumber: number): Promise<EuNewsItem[]> {
   const { resources } = await fetchEcRawSearch({ pageNumber, pageSize: 35 });
   return resources
     .filter((r) => r.title && r.eventDate)
-    .map((r: any, idx: number) => mapEcResource(r, idx, `ec-arch-${pageNumber}`));
+    .map((r: any, idx: number) => mapEcResource(r, idx, `ec-arch-${pageNumber}`))
+    .filter((item) => item.url.startsWith('http'));
 }
 
 export async function fetchEcHistoricalArchive(): Promise<{
@@ -347,6 +350,7 @@ export async function searchEcLiveArchive(opts: {
         const raw = r.resources[i];
         if (!raw?.title || !raw?.eventDate) continue;
         const item = mapEcResource(raw, i, `ec-live-p${page}`, opts.forcedCountryIso3);
+        if (!item.url.startsWith('http')) continue;
         const key = item.title.toLowerCase().trim();
         if (!seen.has(key)) {
           seen.add(key);
@@ -377,7 +381,8 @@ export async function searchEcLiveArchive(opts: {
 
   const items = res.resources
     .filter((r) => r?.title && r?.eventDate)
-    .map((r: any, idx: number) => mapEcResource(r, idx, `ec-live-p${page}`, opts.forcedCountryIso3));
+    .map((r: any, idx: number) => mapEcResource(r, idx, `ec-live-p${page}`, opts.forcedCountryIso3))
+    .filter((item) => item.url.startsWith('http'));
 
   items.sort((a, b) =>
     sort === 'asc'

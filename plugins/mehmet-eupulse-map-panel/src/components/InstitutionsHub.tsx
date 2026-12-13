@@ -304,22 +304,22 @@ export const InstitutionsHub: React.FC<Props> = ({
                       {m.bio && (
                         <div style={{ fontSize: 11, color: '#334155', marginTop: 5, lineHeight: 1.45 }}>{m.bio}</div>
                       )}
-                      <button
-                        type="button"
-                        onClick={() => onSelectCountry(m.countryCode, m.countryName)}
-                        style={{
-                          marginTop: 5,
-                          background: 'none',
-                          border: 'none',
-                          padding: 0,
-                          color: '#003399',
-                          fontSize: 11,
-                          fontWeight: 600,
-                          cursor: 'pointer',
-                        }}
-                      >
-                        {m.countryName} → View on Map
-                      </button>
+                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginTop: 7 }}>
+                        <span style={{ fontSize: 11, color: '#64748B', fontWeight: 600 }}>{m.countryName}</span>
+                        <a
+                          href={m.officialProfileUrl || inst.officialUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          style={{
+                            color: '#003399',
+                            fontSize: 11,
+                            fontWeight: 700,
+                            textDecoration: 'none',
+                          }}
+                        >
+                          {m.partyFamily === 'Intergovernmental' ? 'Official Page ↗' : 'Official Biography ↗'}
+                        </a>
+                      </div>
                     </div>
                   </div>
                 ))}

@@ -95,7 +95,25 @@ export class EuSqliteStore {
       );
     `);
 
+    // Remove legacy synthetic seed records (arch-* / generic presscorner/home/en links)
+    // so only authentic live EU publications with real article URLs remain in SQLite.
+    this.purgeSyntheticSeedDocuments();
     this.persist();
+  }
+
+  purgeSyntheticSeedDocuments(): number {
+    if (!this.db) return 0;
+    try {
+      this.db.run(`
+        DELETE FROM documents
+        WHERE id LIKE 'arch-%'
+           OR payload_json LIKE '%presscorner/home/en%'
+           OR (payload_json LIKE '%"isLiveFetched":false%' AND id NOT LIKE 'imp-%')
+      `);
+      return this.db.getRowsModified();
+    } catch {
+      return 0;
+    }
   }
 
   private persist(): void {

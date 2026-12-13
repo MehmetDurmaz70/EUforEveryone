@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { PanelProps } from '@grafana/data';
 import { COUNTRY_META_LIST, INSTITUTION_LABELS } from '../data/countryLookup';
-import { EU_PARLIAMENTARY_TERMS, EuTermId, resolveEuTermDates } from '../data/euTerms';
+import { EuTermId, resolveEuTermDates } from '../data/euTerms';
 import { DW_COLORS, DW_FONT } from '../theme/dwTokens';
 import {
   DrawerSelection,
@@ -18,6 +18,7 @@ import {
 } from '../types';
 import { EuFlagImg } from './EuBranding';
 import { EuCitizenGuide } from './EuCitizenGuide';
+import { EuTimeRangePicker } from './EuTimeRangePicker';
 import { InstitutionsHub } from './InstitutionsHub';
 import { LeftLawRoadmapDrawer } from './LeftLawRoadmapDrawer';
 import { NewsArchiveTab } from './NewsArchiveTab';
@@ -119,6 +120,7 @@ export const EuPulseMapPanel: React.FC<Props> = ({ options, data, width, height,
   };
 
   const handleCustomDatesChange = (nextFrom: string, nextTo: string) => {
+    setTermId('custom');
     setCustomFrom(nextFrom);
     setCustomTo(nextTo);
     const fMs = nextFrom ? Date.parse(`${nextFrom}T00:00:00Z`) : undefined;
@@ -292,7 +294,7 @@ export const EuPulseMapPanel: React.FC<Props> = ({ options, data, width, height,
         background: '#FFFFFF',
       }}
     >
-      {/* Crisp White European Institutional Top Navigation Bar */}
+      {/* Crisp White European Institutional Top Navigation Bar (Zero Horizontal Scroll, Zero Corner Overlap) */}
       <div
         style={{
           position: 'absolute',
@@ -302,19 +304,19 @@ export const EuPulseMapPanel: React.FC<Props> = ({ options, data, width, height,
           height: 50,
           background: '#FFFFFF',
           borderBottom: '1px solid #E2E8F0',
-          padding: '0 16px',
+          padding: '0 46px 0 14px',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
-          gap: 12,
-          zIndex: 20,
+          gap: 10,
+          zIndex: 25,
         }}
       >
-        {/* Left: Official EU Flag + EUforEveryone Brand + 5 Clean Full-Viewport Tabs */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 5, overflowX: 'auto' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, paddingRight: 10, borderRight: '1px solid #E2E8F0', flexShrink: 0 }}>
-            <EuFlagImg width={26} height={17} />
-            <span style={{ fontSize: 14, fontWeight: 800, color: '#003399', letterSpacing: '-0.01em', whiteSpace: 'nowrap' }}>
+        {/* Left: Official EU Flag + EUforEveryone Brand + 5 Compact Full-Viewport Tabs */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 4, minWidth: 0 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 7, paddingRight: 10, borderRight: '1px solid #E2E8F0', flexShrink: 0 }}>
+            <EuFlagImg width={24} height={16} />
+            <span style={{ fontSize: 13.5, fontWeight: 800, color: '#003399', letterSpacing: '-0.01em', whiteSpace: 'nowrap' }}>
               EUforEveryone
             </span>
           </div>
@@ -322,9 +324,9 @@ export const EuPulseMapPanel: React.FC<Props> = ({ options, data, width, height,
           {(
             [
               { id: 'map', label: 'Map' },
-              { id: 'news', label: 'News Archive (131k+)' },
-              { id: 'institutions', label: `Parliament & Organs (${meps.length || 719})` },
-              { id: 'laws', label: 'Laws & Votes (2,577+)' },
+              { id: 'news', label: 'News (131k+)' },
+              { id: 'institutions', label: `Parliament (${meps.length || 719})` },
+              { id: 'laws', label: 'Laws (2.5k+)' },
               { id: 'guide', label: 'EU 101' },
             ] as Array<{ id: WorkspaceTab; label: string }>
           ).map((tab) => {
@@ -335,7 +337,7 @@ export const EuPulseMapPanel: React.FC<Props> = ({ options, data, width, height,
                 type="button"
                 onClick={() => setActiveTab(tab.id)}
                 style={{
-                  padding: '6px 11px',
+                  padding: '5px 10px',
                   fontSize: 12,
                   fontWeight: active ? 700 : 600,
                   borderRadius: 4,
@@ -344,6 +346,7 @@ export const EuPulseMapPanel: React.FC<Props> = ({ options, data, width, height,
                   color: active ? '#FFFFFF' : '#334155',
                   cursor: 'pointer',
                   whiteSpace: 'nowrap',
+                  flexShrink: 0,
                 }}
               >
                 {tab.label}
@@ -352,101 +355,87 @@ export const EuPulseMapPanel: React.FC<Props> = ({ options, data, width, height,
           })}
         </div>
 
-        {/* Right: EU Parliamentary Term Selector (syncs Grafana time bar!) + Quick Search + Refresh */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 7, flexShrink: 0 }}>
-          <select
-            value={termId}
-            onChange={(e) => handleTermChange(e.target.value as EuTermId)}
-            title="Select EU Parliamentary & Commission Mandate Term (automatically updates Grafana's top-right time bar!)"
-            style={{
-              maxWidth: 195,
-              padding: '5px 8px',
-              fontSize: 11.5,
-              fontWeight: 700,
-              borderRadius: 4,
-              background: '#EFF4FB',
-              border: '1px solid #BFDBFE',
-              color: '#003399',
-              cursor: 'pointer',
-              outline: 'none',
-            }}
-          >
-            {EU_PARLIAMENTARY_TERMS.map((t) => (
-              <option key={t.id} value={t.id}>
-                {t.shortLabel}
-              </option>
-            ))}
-          </select>
+        {/* Right: Single Unified EU Time Range Popover + Map Quick Jump + Refresh + Live */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
+          <EuTimeRangePicker
+            termId={termId}
+            customFrom={customFrom}
+            customTo={customTo}
+            onSelectTerm={handleTermChange}
+            onApplyCustomRange={handleCustomDatesChange}
+          />
 
-          <div style={{ position: 'relative' }}>
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Jump to country or organ..."
-              style={{
-                width: 175,
-                padding: '6px 9px',
-                fontSize: 11.5,
-                borderRadius: 4,
-                background: '#F7F9FC',
-                border: '1px solid #CBD5E1',
-                color: '#0F172A',
-                outline: 'none',
-              }}
-            />
-            {searchMatches.length > 0 && (
-              <div
+          {activeTab === 'map' && (
+            <div style={{ position: 'relative' }}>
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Jump to country..."
                 style={{
-                  position: 'absolute',
-                  top: 34,
-                  right: 0,
-                  width: 290,
-                  background: '#FFFFFF',
+                  width: 140,
+                  padding: '5px 8px',
+                  fontSize: 11.5,
+                  borderRadius: 4,
+                  background: '#F7F9FC',
                   border: '1px solid #CBD5E1',
-                  borderRadius: 8,
-                  overflow: 'hidden',
-                  boxShadow: '0 10px 28px rgba(15,23,42,0.14)',
-                  zIndex: 35,
+                  color: '#0F172A',
+                  outline: 'none',
                 }}
-              >
-                {searchMatches.map((m, idx) => (
-                  <button
-                    key={idx}
-                    type="button"
-                    onClick={m.onClick}
-                    style={{
-                      width: '100%',
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      alignItems: 'center',
-                      padding: '8px 11px',
-                      background: '#FFFFFF',
-                      border: 'none',
-                      borderBottom: '1px solid #F1F5F9',
-                      color: '#0F172A',
-                      fontSize: 12,
-                      cursor: 'pointer',
-                      textAlign: 'left',
-                    }}
-                  >
-                    <span>{m.label}</span>
-                    <span style={{ fontSize: 10, color: '#003399', fontWeight: 700 }}>{m.tag}</span>
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
+              />
+              {searchMatches.length > 0 && (
+                <div
+                  style={{
+                    position: 'absolute',
+                    top: 34,
+                    right: 0,
+                    width: 280,
+                    background: '#FFFFFF',
+                    border: '1px solid #CBD5E1',
+                    borderRadius: 8,
+                    overflow: 'hidden',
+                    boxShadow: '0 10px 28px rgba(15,23,42,0.14)',
+                    zIndex: 35,
+                  }}
+                >
+                  {searchMatches.map((m, idx) => (
+                    <button
+                      key={idx}
+                      type="button"
+                      onClick={m.onClick}
+                      style={{
+                        width: '100%',
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        padding: '8px 11px',
+                        background: '#FFFFFF',
+                        border: 'none',
+                        borderBottom: '1px solid #F1F5F9',
+                        color: '#0F172A',
+                        fontSize: 12,
+                        cursor: 'pointer',
+                        textAlign: 'left',
+                      }}
+                    >
+                      <span>{m.label}</span>
+                      <span style={{ fontSize: 10, color: '#003399', fontWeight: 700 }}>{m.tag}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
 
           <button
             type="button"
             onClick={handleManualRefresh}
             disabled={refreshing}
             style={{
-              padding: '6px 10px',
+              padding: '5px 9px',
               fontSize: 11.5,
               fontWeight: 600,
-              borderRadius: 6,
+              borderRadius: 4,
               cursor: refreshing ? 'wait' : 'pointer',
               background: '#F7F9FC',
               border: '1px solid #CBD5E1',
@@ -461,9 +450,9 @@ export const EuPulseMapPanel: React.FC<Props> = ({ options, data, width, height,
             style={{
               display: 'inline-flex',
               alignItems: 'center',
-              gap: 5,
-              padding: '5px 9px',
-              borderRadius: 6,
+              gap: 4,
+              padding: '4px 8px',
+              borderRadius: 4,
               background: wsStatus === 'connected' ? '#ECFDF5' : '#FFFBEB',
               border: `1px solid ${wsStatus === 'connected' ? '#A7F3D0' : '#FDE68A'}`,
               fontSize: 10.5,
@@ -498,51 +487,72 @@ export const EuPulseMapPanel: React.FC<Props> = ({ options, data, width, height,
             />
           </div>
 
-          {/* Top Geographic Scope Bar (EU-Wide + Regional Scopes — synced with Bottom Archive!) */}
+          {/* Single Unified Bottom Geographic Focus & Camera Bar (sits cleanly beside Bottom-Left Zoom — zero overlap at any width!) */}
           <div
             style={{
               position: 'absolute',
-              top: 56,
-              left: '50%',
-              transform: 'translateX(-50%)',
+              bottom: 14,
+              left: 132,
               display: 'flex',
               alignItems: 'center',
-              gap: 4,
+              gap: 3,
               background: 'rgba(255,255,255,0.96)',
               border: `1px solid ${DW_COLORS.borderStrong}`,
-              borderRadius: 4,
-              padding: '3px 6px',
-              boxShadow: '0 2px 10px rgba(15,23,42,0.08)',
+              borderRadius: 6,
+              padding: '3px 5px',
+              boxShadow: '0 2px 10px rgba(15,23,42,0.1)',
               zIndex: 13,
-              maxWidth: 'calc(100% - 340px)',
+              maxWidth: selection ? 'calc(100% - 575px)' : 'calc(100% - 515px)',
               overflowX: 'auto',
             }}
           >
-            <span style={{ fontSize: 9.5, fontWeight: 800, color: DW_COLORS.inkSoft, textTransform: 'uppercase', letterSpacing: '0.05em', padding: '0 4px', whiteSpace: 'nowrap' }}>
-              In Focus
-            </span>
+            <button
+              type="button"
+              onClick={() => {
+                setCameraPreset('world');
+                setSelection(null);
+                setArchiveScope('All Scopes');
+                broadcastSync({ kind: 'scope', scope: 'All Scopes' });
+              }}
+              style={{
+                padding: '4px 8px',
+                fontSize: 11,
+                fontWeight: cameraPreset === 'world' && !selection ? 800 : 600,
+                borderRadius: 4,
+                border: 'none',
+                cursor: 'pointer',
+                whiteSpace: 'nowrap',
+                background: cameraPreset === 'world' && !selection ? DW_COLORS.euBlue : 'transparent',
+                color: cameraPreset === 'world' && !selection ? '#FFFFFF' : '#334155',
+              }}
+            >
+              World
+            </button>
             {(
               [
-                { label: 'EU-Wide (All 27)', canonical: 'EU-Wide', scopeType: 'eu-wide' as const },
-                { label: 'Middle East', canonical: 'Middle East', scopeType: 'region' as const },
-                { label: 'Black Sea', canonical: 'Black Sea', scopeType: 'region' as const },
-                { label: 'Africa', canonical: 'Africa', scopeType: 'region' as const },
-                { label: 'Western Balkans', canonical: 'Western Balkans', scopeType: 'region' as const },
-                { label: 'Indo-Pacific', canonical: 'Indo-Pacific', scopeType: 'region' as const },
-                { label: 'Americas', canonical: 'Americas', scopeType: 'region' as const },
+                { label: 'EU-Wide', canonical: 'EU-Wide', scopeType: 'eu-wide' as const, camera: 'europe' as MapCameraPreset },
+                { label: 'Middle East', canonical: 'Middle East', scopeType: 'region' as const, camera: 'mena' as MapCameraPreset },
+                { label: 'Black Sea', canonical: 'Black Sea', scopeType: 'region' as const, camera: 'europe' as MapCameraPreset },
+                { label: 'Africa', canonical: 'Africa', scopeType: 'region' as const, camera: 'africa' as MapCameraPreset },
+                { label: 'W. Balkans', canonical: 'Western Balkans', scopeType: 'region' as const, camera: 'europe' as MapCameraPreset },
+                { label: 'Indo-Pacific', canonical: 'Indo-Pacific', scopeType: 'region' as const, camera: 'asia' as MapCameraPreset },
+                { label: 'Americas', canonical: 'Americas', scopeType: 'region' as const, camera: 'americas' as MapCameraPreset },
               ]
             ).map((sc) => {
-              const active = selection?.kind === 'scope' && selection.label === sc.label;
+              const active = selection?.kind === 'scope' && (selection.label === sc.label || selection.label === sc.canonical);
               return (
                 <button
-                  key={sc.label}
+                  key={sc.canonical}
                   type="button"
-                  onClick={() => selectScopeSynced(sc.label, sc.scopeType, sc.canonical)}
+                  onClick={() => {
+                    setCameraPreset(sc.camera);
+                    selectScopeSynced(sc.canonical, sc.scopeType, sc.canonical);
+                  }}
                   style={{
-                    padding: '3px 8px',
+                    padding: '4px 8px',
                     fontSize: 11,
                     fontWeight: active ? 800 : 600,
-                    borderRadius: 3,
+                    borderRadius: 4,
                     border: 'none',
                     cursor: 'pointer',
                     whiteSpace: 'nowrap',
@@ -556,19 +566,19 @@ export const EuPulseMapPanel: React.FC<Props> = ({ options, data, width, height,
             })}
           </div>
 
-          {/* Minimal White Institution Filter Strip (Top Right on Map when drawer closed) */}
+          {/* Minimal White Institution Filter Strip (Top Right on Map — 100% Collision-Free!) */}
           {!selection && (
             <div
               style={{
                 position: 'absolute',
-                top: 64,
+                top: 62,
                 right: 16,
                 display: 'flex',
                 alignItems: 'center',
-                gap: 5,
+                gap: 4,
                 background: '#FFFFFF',
                 border: '1px solid #CBD5E1',
-                borderRadius: 7,
+                borderRadius: 6,
                 padding: 4,
                 boxShadow: '0 2px 8px rgba(15,23,42,0.08)',
                 zIndex: 12,
@@ -584,12 +594,13 @@ export const EuPulseMapPanel: React.FC<Props> = ({ options, data, width, height,
                     style={{
                       padding: '4px 9px',
                       fontSize: 11,
-                      fontWeight: 600,
-                      borderRadius: 5,
+                      fontWeight: 700,
+                      borderRadius: 4,
                       border: 'none',
                       cursor: 'pointer',
                       background: on ? '#EFF4FB' : 'transparent',
                       color: on ? '#003399' : '#94A3B8',
+                      whiteSpace: 'nowrap',
                     }}
                   >
                     {INSTITUTION_LABELS[id]}
@@ -664,22 +675,23 @@ export const EuPulseMapPanel: React.FC<Props> = ({ options, data, width, height,
             </div>
           )}
 
-          {/* Clean Subtle Developer Attribution (Bottom Right, Zero Clutter) */}
+          {/* Clean Subtle Developer Attribution (Bottom Right, compact & non-overlapping) */}
           {!selection && (
             <div
               style={{
                 position: 'absolute',
-                right: 16,
-                bottom: 16,
+                right: 14,
+                bottom: 14,
                 background: 'rgba(255,255,255,0.92)',
                 border: '1px solid #CBD5E1',
                 borderRadius: 6,
-                padding: '5px 11px',
-                fontSize: 11,
+                padding: '4px 9px',
+                fontSize: 10.5,
                 fontWeight: 700,
                 color: '#003399',
                 boxShadow: '0 2px 8px rgba(15,23,42,0.06)',
                 zIndex: 8,
+                whiteSpace: 'nowrap',
               }}
             >
               {devLabel}

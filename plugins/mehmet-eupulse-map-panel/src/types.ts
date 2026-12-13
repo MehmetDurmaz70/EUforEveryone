@@ -104,6 +104,7 @@ export interface InstitutionMember {
   partyFamily: string;
   photoUrl?: string;
   bio?: string;
+  officialProfileUrl?: string;
 }
 
 export interface EuInstitution {

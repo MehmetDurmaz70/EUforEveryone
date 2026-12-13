@@ -658,16 +658,19 @@ export const RightInspectorDrawer: React.FC<Props> = ({
                             <span style={{ fontSize: 10, fontFamily: 'monospace', color: '#003399', fontWeight: 700 }}>{m.partyFamily}</span>
                           </div>
                           <div style={{ fontSize: 11, color: '#475569', marginTop: 2 }}>
-                            {m.role} ·{' '}
-                            <button
-                              type="button"
-                              onClick={() => onSelectCountry(m.countryCode, m.countryName)}
-                              style={{ background: 'none', border: 'none', color: '#003399', cursor: 'pointer', padding: 0, fontSize: 11, fontWeight: 600 }}
-                            >
-                              {m.countryName}
-                            </button>
+                            {m.role} · <span style={{ color: '#64748B', fontWeight: 600 }}>{m.countryName}</span>
                           </div>
                           {m.bio && <div style={{ fontSize: 11, color: '#334155', marginTop: 4, lineHeight: 1.45 }}>{m.bio}</div>}
+                          <div style={{ marginTop: 5 }}>
+                            <a
+                              href={m.officialProfileUrl || inst.officialUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              style={{ color: '#003399', fontSize: 11, fontWeight: 700, textDecoration: 'none' }}
+                            >
+                              {m.partyFamily === 'Intergovernmental' ? 'Official Page ↗' : 'Official Biography ↗'}
+                            </a>
+                          </div>
                         </div>
                       </div>
                     ))}

@@ -5,7 +5,7 @@
   "tags": ["eu", "euforeveryone", "mis233", "mehmet-durmaz", "websocket"],
   "timezone": "browser",
   "schemaVersion": 39,
-  "version": 5,
+  "version": 6,
   "refresh": "1m",
   "editable": true,
   "style": "light",
@@ -13,13 +13,16 @@
     "from": "now-5y",
     "to": "now"
   },
+  "timepicker": {
+    "hidden": true
+  },
   "panels": [
     {
       "id": 1,
       "type": "mehmet-eupulse-map-panel",
       "title": "",
       "transparent": true,
-      "gridPos": { "x": 0, "y": 0, "w": 24, "h": 24 },
+      "gridPos": { "x": 0, "y": 0, "w": 24, "h": 18 },
       "datasource": {
         "type": "mehmet-eupulse-datasource",
         "uid": "eupulse-live-ds"

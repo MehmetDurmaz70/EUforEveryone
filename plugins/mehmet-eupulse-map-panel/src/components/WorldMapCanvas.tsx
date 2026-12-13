@@ -320,50 +320,17 @@ export const WorldMapCanvas: React.FC<Props> = ({
         </g>
       </svg>
 
-      {/* Clean White Region Camera Switcher & Zoom Controls (Bottom Left) */}
+      {/* Compact Zoom Controls (Bottom Left — single region bar lives at bottom center) */}
       <div
         style={{
           position: 'absolute',
-          left: 16,
-          bottom: 16,
+          left: 14,
+          bottom: 14,
           display: 'flex',
           alignItems: 'center',
-          gap: 8,
-          flexWrap: 'wrap',
           zIndex: 6,
         }}
       >
-        <div
-          style={{
-            display: 'flex',
-            background: '#FFFFFF',
-            border: '1px solid #CBD5E1',
-            borderRadius: 6,
-            padding: 3,
-            boxShadow: '0 2px 8px rgba(15,23,42,0.08)',
-          }}
-        >
-          {(Object.keys(CAMERA_CONFIG) as MapCameraPreset[]).map((key) => (
-            <button
-              key={key}
-              type="button"
-              onClick={() => switchCamera(key)}
-              style={{
-                padding: '4px 10px',
-                fontSize: 11.5,
-                fontWeight: cameraPreset === key ? 700 : 500,
-                border: 'none',
-                borderRadius: 4,
-                cursor: 'pointer',
-                background: cameraPreset === key ? '#003399' : 'transparent',
-                color: cameraPreset === key ? '#FFFFFF' : '#334155',
-              }}
-            >
-              {CAMERA_CONFIG[key].label}
-            </button>
-          ))}
-        </div>
-
         <div
           style={{
             display: 'flex',
@@ -377,14 +344,14 @@ export const WorldMapCanvas: React.FC<Props> = ({
           {[
             { label: '+', action: () => setZoomFactor((z) => Math.min(5, Number((z * 1.25).toFixed(2)))) },
             { label: '−', action: () => setZoomFactor((z) => Math.max(0.75, Number((z * 0.8).toFixed(2)))) },
-            { label: 'Reset', action: () => switchCamera(cameraPreset) },
+            { label: 'Reset', action: () => switchCamera('world') },
           ].map((btn, i) => (
             <button
               key={btn.label}
               type="button"
               onClick={btn.action}
               style={{
-                padding: '4px 10px',
+                padding: '4px 9px',
                 fontSize: 11.5,
                 fontWeight: 600,
                 background: '#FFFFFF',
