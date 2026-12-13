@@ -1,10 +1,13 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BY_ISO3, INSTITUTION_LABELS } from '../data/countryLookup';
+import { EuTermId } from '../data/euTerms';
 import { DW_COLORS, DW_FONT, PROCEDURE_TYPE_LABELS } from '../theme/dwTokens';
 import { LegislativeProcedure, ProcedureEvent } from '../types';
 
 interface Props {
   procedures: LegislativeProcedure[];
+  apiUrl?: string;
+  activeTermId?: EuTermId;
   initialProcedureId?: string;
   fullWidth?: boolean;
   onSelectCountry: (iso3: string, name: string) => void;
@@ -32,61 +35,140 @@ function getEventsForProcedure(proc: LegislativeProcedure): ProcedureEvent[] {
 
 export const OlpProcedureTracker: React.FC<Props> = ({
   procedures,
+  apiUrl = 'http://localhost:4000',
+  activeTermId = 'all',
   initialProcedureId,
   fullWidth = false,
   onSelectCountry,
 }) => {
   const [statusFilter, setStatusFilter] = useState<'all' | 'completed' | 'active'>('all');
-  const [yearFilter, setYearFilter] = useState<string>('All');
-  const [sortOrder, setSortOrder] = useState<'introduced_asc' | 'latest_desc'>('introduced_asc');
+  const [termFilter, setTermFilter] = useState<'all' | 'term10' | 'term9'>(
+    activeTermId === 'term10' || activeTermId === 'term9' ? activeTermId : 'all'
+  );
+  const [sortOrder, setSortOrder] = useState<'desc' | 'asc'>('desc');
+  const [search, setSearch] = useState<string>('');
   const [selectedId, setSelectedId] = useState<string>(initialProcedureId || '');
+
+  // Federated 2,577+ Live EU Laws Archive pagination state
+  const [liveLaws, setLiveLaws] = useState<LegislativeProcedure[]>([]);
+  const [lawsPage, setLawsPage] = useState<number>(1);
+  const [lawsTotalPages, setLawsTotalPages] = useState<number>(1);
+  const [lawsMatchingTotal, setLawsMatchingTotal] = useState<number>(2577);
+  const [lawsArchiveTotal, setLawsArchiveTotal] = useState<number>(2577);
+  const [lawsHasMore, setLawsHasMore] = useState<boolean>(true);
+  const [loadingLaws, setLoadingLaws] = useState<boolean>(false);
+  const [remoteLoaded, setRemoteLoaded] = useState<boolean>(false);
+  const [detailOverrides, setDetailOverrides] = useState<Record<string, LegislativeProcedure>>({});
+  const [loadingDetailId, setLoadingDetailId] = useState<string | null>(null);
+  const [jumpInput, setJumpInput] = useState<string>('');
+  const reqIdRef = useRef<number>(0);
 
   useEffect(() => {
     if (initialProcedureId) setSelectedId(initialProcedureId);
   }, [initialProcedureId]);
 
+  useEffect(() => {
+    if (activeTermId === 'term10' || activeTermId === 'term9' || activeTermId === 'all') {
+      setTermFilter(activeTermId);
+    }
+  }, [activeTermId]);
+
+  const fetchLawsPage = useCallback(
+    async (pageNum: number) => {
+      const thisReq = ++reqIdRef.current;
+      setLoadingLaws(true);
+      try {
+        const qs = new URLSearchParams({
+          page: String(pageNum),
+          pageSize: '30',
+          status: statusFilter,
+          term: termFilter,
+          sort: sortOrder,
+        });
+        if (search.trim()) qs.set('q', search.trim());
+        const res = await fetch(`${apiUrl}/api/laws/archive?${qs.toString()}`);
+        if (!res.ok || thisReq !== reqIdRef.current) return;
+        const json = await res.json();
+        if (thisReq !== reqIdRef.current) return;
+        const items: LegislativeProcedure[] = Array.isArray(json?.items) ? json.items : [];
+        if (typeof json?.lawsArchiveTotal === 'number' && json.lawsArchiveTotal > 500) {
+          setLawsArchiveTotal(json.lawsArchiveTotal);
+        }
+        setLawsMatchingTotal(Number(json?.matchingTotal || items.length));
+        setLawsTotalPages(Math.max(1, Number(json?.totalPages || 1)));
+        setLawsHasMore(Boolean(json?.hasMore));
+        setLawsPage(pageNum);
+        setLiveLaws(items);
+        setRemoteLoaded(true);
+      } catch {
+        // Fallback to local procedures
+      } finally {
+        if (thisReq === reqIdRef.current) setLoadingLaws(false);
+      }
+    },
+    [apiUrl, statusFilter, termFilter, sortOrder, search]
+  );
+
+  useEffect(() => {
+    if (!fullWidth) return;
+    const delay = search.trim().length >= 2 ? 320 : 40;
+    const t = setTimeout(() => fetchLawsPage(1), delay);
+    return () => clearTimeout(t);
+  }, [fullWidth, search, statusFilter, termFilter, sortOrder, fetchLawsPage]);
+
   const isCompleted = (p: LegislativeProcedure) => p.currentStage === 'adopted' || p.progressPercent === 100;
 
-  const getIntroYear = (p: LegislativeProcedure) => {
-    const raw = p.introducedDate || p.voteResult?.date || p.lastUpdated || '';
-    const yr = raw.slice(0, 4);
-    return /^\d{4}$/.test(yr) ? yr : '2026';
-  };
-
-  const availableYears = useMemo(() => {
-    const set = new Set<string>();
-    for (const p of procedures) set.add(getIntroYear(p));
-    return ['All', ...Array.from(set).sort((a, b) => Number(b) - Number(a))];
-  }, [procedures]);
-
   const filteredProcs = useMemo(() => {
+    if (fullWidth && remoteLoaded) return liveLaws;
     const list = procedures.filter((p) => {
       if (statusFilter === 'completed' && !isCompleted(p)) return false;
       if (statusFilter === 'active' && isCompleted(p)) return false;
-      if (yearFilter !== 'All' && getIntroYear(p) !== yearFilter) return false;
+      if (search.trim()) {
+        const q = search.trim().toLowerCase();
+        if (!`${p.title} ${p.shortTitle} ${p.reference} ${p.policyArea}`.toLowerCase().includes(q)) return false;
+      }
       return true;
     });
+    return [...list].sort((a, b) =>
+      sortOrder === 'asc'
+        ? new Date(a.introducedDate || a.lastUpdated || 0).getTime() - new Date(b.introducedDate || b.lastUpdated || 0).getTime()
+        : new Date(b.lastUpdated || b.introducedDate || 0).getTime() - new Date(a.lastUpdated || a.introducedDate || 0).getTime()
+    );
+  }, [fullWidth, remoteLoaded, liveLaws, procedures, statusFilter, search, sortOrder]);
 
-    return [...list].sort((a, b) => {
-      if (sortOrder === 'introduced_asc') {
-        const ta = new Date(a.introducedDate || a.lastUpdated || 0).getTime();
-        const tb = new Date(b.introducedDate || b.lastUpdated || 0).getTime();
-        return ta - tb;
-      }
-      const ta = new Date(a.voteResult?.date || a.lastUpdated || a.introducedDate || 0).getTime();
-      const tb = new Date(b.voteResult?.date || b.lastUpdated || b.introducedDate || 0).getTime();
-      return tb - ta;
-    });
-  }, [procedures, statusFilter, yearFilter, sortOrder]);
+  const baseSelected = filteredProcs.find((p) => p.id === selectedId) || filteredProcs[0];
+  const selected = baseSelected ? detailOverrides[baseSelected.id] || baseSelected : undefined;
 
-  const selected = filteredProcs.find((p) => p.id === selectedId) || filteredProcs[0];
+  // On-demand exact party-by-party roll-call vote detail fetch for ANY of the 2,577+ laws!
+  useEffect(() => {
+    if (!baseSelected) return;
+    if (baseSelected.voteResult || detailOverrides[baseSelected.id]) return;
+    if (!baseSelected.id.startsWith('htv-')) return;
+    let cancelled = false;
+    setLoadingDetailId(baseSelected.id);
+    fetch(`${apiUrl}/api/laws/${encodeURIComponent(baseSelected.id)}/detail`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((detail: LegislativeProcedure | null) => {
+        if (!cancelled && detail && detail.id) {
+          setDetailOverrides((prev) => ({ ...prev, [baseSelected.id]: detail }));
+        }
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) setLoadingDetailId(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [baseSelected, apiUrl, detailOverrides]);
+
   const selectedEvents = selected ? getEventsForProcedure(selected) : [];
 
   const listColumn = (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 10, fontFamily: DW_FONT }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 10, fontFamily: DW_FONT, height: '100%' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
-        <div style={{ fontSize: 13, fontWeight: 800, color: DW_COLORS.ink, letterSpacing: '-0.01em' }}>
-          EU Legislation &amp; Votes ({filteredProcs.length})
+        <div style={{ fontSize: 13.5, fontWeight: 800, color: DW_COLORS.ink, letterSpacing: '-0.01em' }}>
+          EU Laws &amp; Votes ({fullWidth ? `${lawsMatchingTotal.toLocaleString()}` : filteredProcs.length})
         </div>
         <div style={{ display: 'flex', gap: 4 }}>
           {(['all', 'completed', 'active'] as const).map((s) => (
@@ -111,34 +193,60 @@ export const OlpProcedureTracker: React.FC<Props> = ({
         </div>
       </div>
 
-      {/* Year + Chronological Sort Bar */}
+      {/* Live Search across all 2,577+ Parliamentary Laws & Votes */}
+      {fullWidth && (
+        <input
+          type="text"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder={`Search ${lawsArchiveTotal.toLocaleString()}+ EU laws & votes (e.g. Ukraine, AI, Climate)...`}
+          style={{
+            width: '100%',
+            boxSizing: 'border-box',
+            padding: '7px 10px',
+            borderRadius: 4,
+            border: `1px solid ${DW_COLORS.borderStrong}`,
+            background: '#FFFFFF',
+            color: DW_COLORS.ink,
+            fontSize: 12,
+            outline: 'none',
+          }}
+        />
+      )}
+
+      {/* EU Parliamentary Term + Chronological Sort Bar */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-        <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
-          {availableYears.map((yr) => (
+        <div style={{ display: 'flex', gap: 4 }}>
+          {(
+            [
+              { id: 'all', label: 'All Terms' },
+              { id: 'term10', label: '10th (2024–29)' },
+              { id: 'term9', label: '9th (2019–24)' },
+            ] as const
+          ).map((t) => (
             <button
-              key={yr}
+              key={t.id}
               type="button"
-              onClick={() => setYearFilter(yr)}
+              onClick={() => setTermFilter(t.id)}
               style={{
                 fontSize: 10.5,
                 fontWeight: 600,
                 padding: '2px 7px',
                 borderRadius: 3,
                 cursor: 'pointer',
-                background: yearFilter === yr ? '#EFF4FB' : '#FFFFFF',
-                border: yearFilter === yr ? `1px solid ${DW_COLORS.euBlue}` : `1px solid ${DW_COLORS.border}`,
-                color: yearFilter === yr ? DW_COLORS.euBlue : DW_COLORS.inkMuted,
+                background: termFilter === t.id ? '#EFF4FB' : '#FFFFFF',
+                border: termFilter === t.id ? `1px solid ${DW_COLORS.euBlue}` : `1px solid ${DW_COLORS.border}`,
+                color: termFilter === t.id ? DW_COLORS.euBlue : DW_COLORS.inkMuted,
               }}
             >
-              {yr === 'All' ? 'All Years' : yr}
+              {t.label}
             </button>
           ))}
         </div>
 
         <button
           type="button"
-          onClick={() => setSortOrder((prev) => (prev === 'introduced_asc' ? 'latest_desc' : 'introduced_asc'))}
-          title="Switch between chronological introduction order and latest activity"
+          onClick={() => setSortOrder((prev) => (prev === 'desc' ? 'asc' : 'desc'))}
           style={{
             fontSize: 10,
             fontWeight: 700,
@@ -150,25 +258,30 @@ export const OlpProcedureTracker: React.FC<Props> = ({
             color: '#334155',
           }}
         >
-          {sortOrder === 'introduced_asc' ? '↑ First Introduced' : '↓ Latest Activity'}
+          {sortOrder === 'desc' ? '↓ Newest First' : '↑ Oldest First'}
         </button>
       </div>
 
-      {/* Clean DW Hairline List */}
+      {/* Scrollable Laws List */}
       <div
         style={{
+          flex: 1,
           display: 'flex',
           flexDirection: 'column',
-          maxHeight: fullWidth ? 560 : 210,
           overflowY: 'auto',
           borderTop: `1px solid ${DW_COLORS.border}`,
         }}
       >
+        {loadingLaws && (
+          <div style={{ fontSize: 11.5, color: DW_COLORS.euBlue, padding: 12, fontWeight: 600 }}>
+            Querying {lawsArchiveTotal.toLocaleString()}+ EU Parliamentary laws (Page {lawsPage})…
+          </div>
+        )}
         {filteredProcs.map((proc) => {
           const active = proc.id === selected?.id;
           const done = isCompleted(proc);
           const stepsCount = getEventsForProcedure(proc).length;
-          const introDateStr = (proc.introducedDate || proc.lastUpdated || '').slice(0, 10);
+          const dateStr = (proc.voteResult?.date || proc.lastUpdated || proc.introducedDate || '').slice(0, 10);
           const procType = proc.procedureType || 'COD';
 
           return (
@@ -178,7 +291,7 @@ export const OlpProcedureTracker: React.FC<Props> = ({
               onClick={() => setSelectedId(proc.id)}
               style={{
                 textAlign: 'left',
-                padding: '10px 10px',
+                padding: '9px 10px',
                 cursor: 'pointer',
                 background: active ? '#EFF4FB' : '#FFFFFF',
                 border: 'none',
@@ -189,15 +302,9 @@ export const OlpProcedureTracker: React.FC<Props> = ({
             >
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, marginBottom: 3 }}>
                 <span style={{ fontSize: 10, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em', color: DW_COLORS.inkSoft }}>
-                  {procType} · {introDateStr || getIntroYear(proc)}
+                  {procType} · {dateStr}
                 </span>
-                <span
-                  style={{
-                    fontSize: 10,
-                    fontWeight: 700,
-                    color: done ? DW_COLORS.success : DW_COLORS.euBlue,
-                  }}
-                >
+                <span style={{ fontSize: 10, fontWeight: 700, color: done ? DW_COLORS.success : DW_COLORS.euBlue }}>
                   {done ? 'Adopted' : `${stepsCount} steps`}
                 </span>
               </div>
@@ -211,29 +318,100 @@ export const OlpProcedureTracker: React.FC<Props> = ({
             </button>
           );
         })}
-        {filteredProcs.length === 0 && (
+        {!loadingLaws && filteredProcs.length === 0 && (
           <div style={{ fontSize: 12, color: DW_COLORS.inkSoft, padding: 14, textAlign: 'center' }}>
             No laws match this filter.
           </div>
         )}
       </div>
+
+      {/* Pagination Bar for 2,577+ Laws */}
+      {fullWidth && (
+        <div
+          style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            gap: 6,
+            paddingTop: 8,
+            borderTop: `1px solid ${DW_COLORS.border}`,
+            flexWrap: 'wrap',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+            <button
+              type="button"
+              disabled={loadingLaws || lawsPage <= 1}
+              onClick={() => fetchLawsPage(lawsPage - 1)}
+              style={{
+                padding: '4px 8px',
+                borderRadius: 3,
+                border: `1px solid ${DW_COLORS.borderStrong}`,
+                background: '#FFFFFF',
+                fontSize: 11,
+                fontWeight: 700,
+                cursor: lawsPage <= 1 ? 'not-allowed' : 'pointer',
+              }}
+            >
+              ← Prev
+            </button>
+            <span style={{ fontSize: 11, fontWeight: 700, color: '#334155' }}>
+              {lawsPage} / {lawsTotalPages}
+            </span>
+            <button
+              type="button"
+              disabled={loadingLaws || !lawsHasMore}
+              onClick={() => fetchLawsPage(lawsPage + 1)}
+              style={{
+                padding: '4px 8px',
+                borderRadius: 3,
+                border: `1px solid ${DW_COLORS.borderStrong}`,
+                background: '#FFFFFF',
+                fontSize: 11,
+                fontWeight: 700,
+                cursor: !lawsHasMore ? 'not-allowed' : 'pointer',
+              }}
+            >
+              Next →
+            </button>
+          </div>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              const n = Number(jumpInput);
+              if (Number.isFinite(n) && n >= 1) {
+                fetchLawsPage(Math.min(lawsTotalPages, Math.floor(n)));
+                setJumpInput('');
+              }
+            }}
+            style={{ display: 'inline-flex', gap: 4 }}
+          >
+            <input
+              type="number"
+              min={1}
+              max={lawsTotalPages}
+              value={jumpInput}
+              onChange={(e) => setJumpInput(e.target.value)}
+              placeholder="Pg"
+              style={{ width: 48, padding: '3px 5px', borderRadius: 3, border: `1px solid ${DW_COLORS.borderStrong}`, fontSize: 11 }}
+            />
+            <button
+              type="submit"
+              style={{ padding: '3px 7px', borderRadius: 3, border: `1px solid ${DW_COLORS.borderStrong}`, background: '#F8FAFC', fontSize: 10.5, fontWeight: 700, cursor: 'pointer' }}
+            >
+              Go
+            </button>
+          </form>
+        </div>
+      )}
     </div>
   );
 
   const detailColumn = selected && (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 18, fontFamily: DW_FONT }}>
-      {/* Clean Editorial Header — Zero duplicate progress bars */}
       <div style={{ borderBottom: `1px solid ${DW_COLORS.border}`, paddingBottom: 14 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 6 }}>
-          <span
-            style={{
-              fontSize: 10.5,
-              fontWeight: 800,
-              textTransform: 'uppercase',
-              letterSpacing: '0.05em',
-              color: DW_COLORS.euBlue,
-            }}
-          >
+          <span style={{ fontSize: 10.5, fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.05em', color: DW_COLORS.euBlue }}>
             {selected.procedureType || 'COD'} · {PROCEDURE_TYPE_LABELS[selected.procedureType || 'COD'] || 'EU Legislation'}
           </span>
           <span style={{ color: '#CBD5E1' }}>|</span>
@@ -242,20 +420,11 @@ export const OlpProcedureTracker: React.FC<Props> = ({
           </span>
           <span style={{ color: '#CBD5E1' }}>|</span>
           <span style={{ fontSize: 11, color: DW_COLORS.inkSoft }}>
-            Introduced {(selected.introducedDate || selected.lastUpdated || '').slice(0, 10)} · {selected.reference}
+            {(selected.voteResult?.date || selected.lastUpdated || '').slice(0, 10)} · {selected.reference}
           </span>
         </div>
 
-        <h2
-          style={{
-            margin: '0 0 8px 0',
-            fontSize: fullWidth ? 22 : 17,
-            fontWeight: 800,
-            color: DW_COLORS.ink,
-            lineHeight: 1.24,
-            letterSpacing: '-0.02em',
-          }}
-        >
+        <h2 style={{ margin: '0 0 8px 0', fontSize: fullWidth ? 22 : 17, fontWeight: 800, color: DW_COLORS.ink, lineHeight: 1.24, letterSpacing: '-0.02em' }}>
           {selected.title}
         </h2>
 
@@ -263,7 +432,6 @@ export const OlpProcedureTracker: React.FC<Props> = ({
           {selected.summary}
         </p>
 
-        {/* Compact Key Metadata Row */}
         <div
           style={{
             display: 'grid',
@@ -302,18 +470,8 @@ export const OlpProcedureTracker: React.FC<Props> = ({
         </div>
 
         {selected.citizenImpact && (
-          <div
-            style={{
-              marginTop: 12,
-              padding: '8px 12px',
-              borderLeft: `3px solid ${DW_COLORS.dwCyan}`,
-              background: '#F8FAFC',
-              fontSize: 12,
-              color: '#334155',
-              lineHeight: 1.5,
-            }}
-          >
-            <strong style={{ color: DW_COLORS.ink }}>Citizen Impact: </strong>
+          <div style={{ marginTop: 12, padding: '8px 12px', borderLeft: `3px solid ${DW_COLORS.dwCyan}`, background: '#F8FAFC', fontSize: 12, color: '#334155', lineHeight: 1.5 }}>
+            <strong style={{ color: DW_COLORS.ink }}>Global &amp; Citizen Impact: </strong>
             {selected.citizenImpact}
           </div>
         )}
@@ -348,65 +506,39 @@ export const OlpProcedureTracker: React.FC<Props> = ({
               </>
             )}
           </div>
-          <a
-            href={selected.officialUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            style={{ fontSize: 11.5, color: DW_COLORS.euBlue, fontWeight: 700, textDecoration: 'none' }}
-          >
-            Official EP Observatory Record ↗
+          <a href={selected.officialUrl} target="_blank" rel="noopener noreferrer" style={{ fontSize: 11.5, color: DW_COLORS.euBlue, fontWeight: 700, textDecoration: 'none' }}>
+            Official Record ↗
           </a>
         </div>
       </div>
 
-      {/* ONE Unified Variable-Length Institutional Timeline (Real Steps, Bounces & Returns) */}
+      {/* Variable-Length Institutional Journey */}
       <div>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 12 }}>
           <div style={{ fontSize: 11, fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.06em', color: DW_COLORS.inkSoft }}>
             Institutional Journey ({selectedEvents.length} Recorded Steps)
           </div>
           <span style={{ fontSize: 11, color: DW_COLORS.inkSoft }}>
-            Actual procedure steps — varies by EU treaty path &amp; committee referrals
+            Actual legislative steps — varies by EU treaty path
           </span>
         </div>
 
         <div style={{ position: 'relative', paddingLeft: 22, display: 'flex', flexDirection: 'column', gap: 12 }}>
-          {/* Vertical Spine */}
-          <div
-            style={{
-              position: 'absolute',
-              left: 7,
-              top: 6,
-              bottom: 6,
-              width: 2,
-              background: DW_COLORS.border,
-            }}
-          />
+          <div style={{ position: 'absolute', left: 7, top: 6, bottom: 6, width: 2, background: DW_COLORS.border }} />
 
           {selectedEvents.map((ev, idx) => {
-            const dotColor =
-              ev.isLoopBack
-                ? DW_COLORS.amber
-                : ev.status === 'completed'
-                ? DW_COLORS.success
-                : ev.status === 'current'
-                ? DW_COLORS.euBlue
-                : '#CBD5E1';
+            const dotColor = ev.isLoopBack
+              ? DW_COLORS.amber
+              : ev.status === 'completed'
+              ? DW_COLORS.success
+              : ev.status === 'current'
+              ? DW_COLORS.euBlue
+              : '#CBD5E1';
             const instColor = INST_ACCENT[ev.institution] || DW_COLORS.inkSoft;
-            const instName =
-              ev.institution === 'joint'
-                ? 'Parliament & Council'
-                : INSTITUTION_LABELS[ev.institution] || ev.institution;
+            const instName = ev.institution === 'joint' ? 'Parliament & Council' : INSTITUTION_LABELS[ev.institution] || ev.institution;
 
             return (
-              <div
-                key={`${ev.stage}-${idx}`}
-                style={{
-                  position: 'relative',
-                  paddingBottom: 10,
-                  borderBottom: idx < selectedEvents.length - 1 ? `1px solid #F1F5F9` : 'none',
-                }}
-              >
+              <div key={`${ev.stage}-${idx}`} style={{ position: 'relative', paddingBottom: 10, borderBottom: idx < selectedEvents.length - 1 ? '1px solid #F1F5F9' : 'none' }}>
                 <span
                   style={{
                     position: 'absolute',
@@ -424,60 +556,30 @@ export const OlpProcedureTracker: React.FC<Props> = ({
                   <span style={{ fontSize: 10, fontWeight: 800, textTransform: 'uppercase', color: instColor, letterSpacing: '0.04em' }}>
                     {instName}
                   </span>
-                  {ev.date && (
-                    <span style={{ fontSize: 10.5, color: DW_COLORS.inkSoft, fontWeight: 600 }}>
-                      {ev.date}
-                    </span>
-                  )}
+                  {ev.date && <span style={{ fontSize: 10.5, color: DW_COLORS.inkSoft, fontWeight: 600 }}>{ev.date}</span>}
                   {ev.isLoopBack && (
-                    <span
-                      style={{
-                        fontSize: 9.5,
-                        fontWeight: 800,
-                        padding: '1px 6px',
-                        borderRadius: 3,
-                        background: '#FEF3C7',
-                        color: '#92400E',
-                      }}
-                    >
+                    <span style={{ fontSize: 9.5, fontWeight: 800, padding: '1px 6px', borderRadius: 3, background: '#FEF3C7', color: '#92400E' }}>
                       ↩ Returned / Re-opened
                     </span>
                   )}
-                  {ev.status === 'current' && (
-                    <span
-                      style={{
-                        fontSize: 9.5,
-                        fontWeight: 800,
-                        padding: '1px 6px',
-                        borderRadius: 3,
-                        background: '#DBEAFE',
-                        color: DW_COLORS.euBlue,
-                      }}
-                    >
-                      Current Stage
-                    </span>
-                  )}
                 </div>
-                <div
-                  style={{
-                    fontSize: 13,
-                    fontWeight: 700,
-                    color: ev.status === 'upcoming' ? DW_COLORS.inkSoft : DW_COLORS.ink,
-                    lineHeight: 1.3,
-                  }}
-                >
+                <div style={{ fontSize: 13, fontWeight: 700, color: ev.status === 'upcoming' ? DW_COLORS.inkSoft : DW_COLORS.ink, lineHeight: 1.3 }}>
                   {ev.label}
                 </div>
-                <div style={{ fontSize: 12, color: DW_COLORS.inkMuted, lineHeight: 1.48, marginTop: 2 }}>
-                  {ev.detail}
-                </div>
+                <div style={{ fontSize: 12, color: DW_COLORS.inkMuted, lineHeight: 1.48, marginTop: 2 }}>{ev.detail}</div>
               </div>
             );
           })}
         </div>
       </div>
 
-      {/* Real Roll-Call Plenary Vote Breakdown */}
+      {/* Live On-Demand Party Roll-Call Breakdown */}
+      {loadingDetailId === baseSelected?.id && !selected.voteResult && (
+        <div style={{ paddingTop: 12, borderTop: `1px solid ${DW_COLORS.border}`, fontSize: 12, color: DW_COLORS.euBlue, fontWeight: 600 }}>
+          Loading exact party-by-party roll-call vote breakdown from HowTheyVote.eu…
+        </div>
+      )}
+
       {selected.voteResult && (
         <div style={{ paddingTop: 14, borderTop: `1px solid ${DW_COLORS.border}` }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 6, marginBottom: 10 }}>
@@ -490,10 +592,7 @@ export const OlpProcedureTracker: React.FC<Props> = ({
           </div>
 
           {(() => {
-            const total =
-              selected.voteResult!.totalFor +
-              selected.voteResult!.totalAgainst +
-              selected.voteResult!.totalAbstain;
+            const total = selected.voteResult!.totalFor + selected.voteResult!.totalAgainst + selected.voteResult!.totalAbstain;
             const pFor = total ? (selected.voteResult!.totalFor / total) * 100 : 0;
             const pAgainst = total ? (selected.voteResult!.totalAgainst / total) * 100 : 0;
             const pAbstain = total ? (selected.voteResult!.totalAbstain / total) * 100 : 0;
@@ -507,28 +606,13 @@ export const OlpProcedureTracker: React.FC<Props> = ({
           })()}
 
           {selected.voteResult.byGroup.length > 0 && (
-            <div
-              style={{
-                display: 'grid',
-                gridTemplateColumns: fullWidth ? 'repeat(2, minmax(0, 1fr))' : '1fr',
-                gap: '6px 18px',
-              }}
-            >
+            <div style={{ display: 'grid', gridTemplateColumns: fullWidth ? 'repeat(2, minmax(0, 1fr))' : '1fr', gap: '6px 18px' }}>
               {selected.voteResult.byGroup.map((g) => {
                 const gTotal = g.forVotes + g.againstVotes + g.abstentions;
                 const fPct = gTotal ? (g.forVotes / gTotal) * 100 : 0;
                 const aPct = gTotal ? (g.againstVotes / gTotal) * 100 : 0;
                 return (
-                  <div
-                    key={g.group}
-                    style={{
-                      display: 'grid',
-                      gridTemplateColumns: '76px 1fr 112px',
-                      alignItems: 'center',
-                      gap: 8,
-                      fontSize: 11.5,
-                    }}
-                  >
+                  <div key={g.group} style={{ display: 'grid', gridTemplateColumns: '76px 1fr 112px', alignItems: 'center', gap: 8, fontSize: 11.5 }}>
                     <span style={{ fontWeight: 700, color: DW_COLORS.ink, display: 'flex', alignItems: 'center', gap: 5 }}>
                       <span style={{ width: 8, height: 8, borderRadius: 2, background: g.color }} />
                       {g.group}
@@ -556,19 +640,19 @@ export const OlpProcedureTracker: React.FC<Props> = ({
       <div
         style={{
           display: 'grid',
-          gridTemplateColumns: 'minmax(290px, 350px) 1fr',
+          gridTemplateColumns: 'minmax(300px, 370px) 1fr',
           gap: 24,
-          padding: '18px 22px',
+          padding: '16px 22px',
           height: '100%',
-          overflowY: 'auto',
+          overflow: 'hidden',
           background: '#FFFFFF',
           fontFamily: DW_FONT,
         }}
       >
-        <div style={{ borderRight: `1px solid ${DW_COLORS.border}`, paddingRight: 18 }}>
+        <div style={{ borderRight: `1px solid ${DW_COLORS.border}`, paddingRight: 18, height: '100%', overflow: 'hidden' }}>
           {listColumn}
         </div>
-        <div style={{ overflowY: 'auto', paddingRight: 4 }}>{detailColumn}</div>
+        <div style={{ overflowY: 'auto', paddingRight: 6, height: '100%' }}>{detailColumn}</div>
       </div>
     );
   }

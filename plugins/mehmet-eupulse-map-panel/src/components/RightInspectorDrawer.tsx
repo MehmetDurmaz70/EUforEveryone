@@ -24,8 +24,11 @@ interface Props {
   apiUrl: string;
   summarizerMode: 'textrank' | 'tfidf';
   sortOrder: 'desc' | 'asc';
+  fromDate?: string;
+  toDate?: string;
   onSortOrderChange: (sort: 'desc' | 'asc') => void;
   onCountryTotalResolved?: (iso3: string, total: number) => void;
+  onOpenInNewsArchive?: (opts: { query?: string; scope?: string }) => void;
   onSummarizerModeChange: (mode: 'textrank' | 'tfidf') => void;
   onSelectCountry: (iso3: string, name: string) => void;
   onSelectProcedure: (procedureId: string) => void;
@@ -42,8 +45,11 @@ export const RightInspectorDrawer: React.FC<Props> = ({
   apiUrl,
   summarizerMode,
   sortOrder,
+  fromDate,
+  toDate,
   onSortOrderChange,
   onCountryTotalResolved,
+  onOpenInNewsArchive,
   onSummarizerModeChange,
   onSelectCountry,
   onSelectProcedure,
@@ -67,7 +73,10 @@ export const RightInspectorDrawer: React.FC<Props> = ({
     if (!selection || selection.kind !== 'country') return;
     let cancelled = false;
     setLoadingDeepCountry(true);
-    fetch(`${apiUrl}/api/country/${encodeURIComponent(selection.iso3)}/archive?page=1&pageSize=40&sort=${sortOrder}`)
+    const qs = new URLSearchParams({ page: '1', pageSize: '40', sort: sortOrder });
+    if (fromDate) qs.set('fromDate', fromDate);
+    if (toDate) qs.set('toDate', toDate);
+    fetch(`${apiUrl}/api/country/${encodeURIComponent(selection.iso3)}/archive?${qs.toString()}`)
       .then((r) => r.json())
       .then((d) => {
         if (cancelled) return;
@@ -86,13 +95,16 @@ export const RightInspectorDrawer: React.FC<Props> = ({
     return () => {
       cancelled = true;
     };
-  }, [selection, apiUrl, sortOrder]);
+  }, [selection, apiUrl, sortOrder, fromDate, toDate]);
 
   const loadMoreCountryArchive = () => {
     if (!selection || selection.kind !== 'country' || loadingDeepCountry) return;
     const nextPage = deepCountryPage + 1;
     setLoadingDeepCountry(true);
-    fetch(`${apiUrl}/api/country/${encodeURIComponent(selection.iso3)}/archive?page=${nextPage}&pageSize=40&sort=${sortOrder}`)
+    const qs = new URLSearchParams({ page: String(nextPage), pageSize: '40', sort: sortOrder });
+    if (fromDate) qs.set('fromDate', fromDate);
+    if (toDate) qs.set('toDate', toDate);
+    fetch(`${apiUrl}/api/country/${encodeURIComponent(selection.iso3)}/archive?${qs.toString()}`)
       .then((r) => r.json())
       .then((d) => {
         if (Array.isArray(d?.items)) {
@@ -485,29 +497,49 @@ export const RightInspectorDrawer: React.FC<Props> = ({
               )}
 
               {countryTab === 'direct' && (loadingDeepCountry || deepCountryTotal > 0) && (
-                <div style={{ fontSize: 11, color: DW_COLORS.inkSoft, fontFamily: DW_FONT, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
+                <div style={{ fontSize: 11, color: DW_COLORS.inkSoft, fontFamily: DW_FONT, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                   <span>
                     {loadingDeepCountry
                       ? `Loading 40 ${selection.name} records…`
-                      : `Showing ${directNews.length} of ${deepCountryTotal.toLocaleString()} (synced below)`}
+                      : `Showing ${directNews.length} of ${deepCountryTotal.toLocaleString()}`}
                   </span>
-                  <button
-                    type="button"
-                    onClick={() => onSortOrderChange(sortOrder === 'desc' ? 'asc' : 'desc')}
-                    style={{
-                      fontSize: 10.5,
-                      fontWeight: 700,
-                      padding: '2px 7px',
-                      borderRadius: 3,
-                      border: `1px solid ${DW_COLORS.borderStrong}`,
-                      background: '#FFFFFF',
-                      color: '#334155',
-                      cursor: 'pointer',
-                      whiteSpace: 'nowrap',
-                    }}
-                  >
-                    {sortOrder === 'desc' ? '↓ Newest' : '↑ Oldest'}
-                  </button>
+                  <div style={{ display: 'flex', gap: 5, alignItems: 'center' }}>
+                    {onOpenInNewsArchive && (
+                      <button
+                        type="button"
+                        onClick={() => onOpenInNewsArchive({ query: selection.name })}
+                        style={{
+                          fontSize: 10.5,
+                          fontWeight: 700,
+                          padding: '2px 7px',
+                          borderRadius: 3,
+                          border: `1px solid ${DW_COLORS.euBlue}`,
+                          background: '#EFF4FB',
+                          color: DW_COLORS.euBlue,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        Full Archive →
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => onSortOrderChange(sortOrder === 'desc' ? 'asc' : 'desc')}
+                      style={{
+                        fontSize: 10.5,
+                        fontWeight: 700,
+                        padding: '2px 7px',
+                        borderRadius: 3,
+                        border: `1px solid ${DW_COLORS.borderStrong}`,
+                        background: '#FFFFFF',
+                        color: '#334155',
+                        cursor: 'pointer',
+                        whiteSpace: 'nowrap',
+                      }}
+                    >
+                      {sortOrder === 'desc' ? '↓ Newest' : '↑ Oldest'}
+                    </button>
+                  </div>
                 </div>
               )}
 

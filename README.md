@@ -1,21 +1,21 @@
-# EU Pulse — Multi-Institution Geopolitical & Legislative Radar for Grafana
+# EUforEveryone — Global European Union Observatory, Parliament & Legislation Radar for Grafana
 
 > **MIS 233.01 Advanced Web Development (Boğaziçi University) — Final Project**  
 > **Author:** Mehmet Durmaz  
-> **Interdisciplinary Motivation:** Blending institutional and legislative knowledge from **European Economics and Politics (Utrecht University)** with real-time web engineering, custom Grafana plugins, WebSockets, and client-side AI from **MIS 233 (Boğaziçi University)**.
+> **Interdisciplinary Motivation:** Blending institutional and legislative knowledge from **European Economics and Politics (Utrecht University)** with real-time web engineering, custom Grafana plugins, persistent SQLite archiving, WebSockets, and client-side AI from **MIS 233 (Boğaziçi University)**.
 
 ---
 
-## 1. Why EU Pulse? (Motivation & Originality)
+## 1. Why EUforEveryone? (Motivation & Originality)
 
-During my **European Economics and Politics** coursework at **Utrecht University**, one recurring challenge stood out: the European Union is not a single monolithic voice. Four major institutions — the **European Commission** (Brussels), the **European Parliament** (Strasbourg), the **Council of the EU** (Brussels), and the **European Central Bank** (Frankfurt) — publish press releases, draft legislation, debate in committees, and vote from different cities and portals. Yet in practice, they constantly intersect on the same countries, crises, and legislative files (the **Ordinary Legislative Procedure — OLP**).
+During my **European Economics and Politics** coursework at **Utrecht University**, one recurring challenge stood out: the European Union is not a single monolithic voice. Four major institutions — the **European Commission** (Brussels), the **European Parliament** (Strasbourg), the **Council of the EU** (Brussels), and the **European Central Bank** (Frankfurt) — publish press releases, draft legislation, debate in committees, and vote from different cities and portals. Yet in practice, their decisions shape not only Europe, but trade, climate, diplomacy, and humanitarian aid worldwide.
 
-**EU Pulse** unifies these fragmented official EU data streams inside a clean, map-first **Grafana** workspace:
-- **Interactive World & Europe Map:** Countries light up based on live EU institutional bulletins; multi-institution hotspots (e.g., Türkiye, Ukraine, Germany, Netherlands, United States, China) pulse with radar rings.
-- **Click Institutions in Their Real Cities:** Click **Brussels** (Commission / Council), **Strasbourg** (Parliament), or **Frankfurt** (ECB) to inspect their Treaty basis, OLP role, leadership, and members.
-- **720-Seat Interactive Parliament Hemicycle:** Clicking the European Parliament opens an interactive semi-circular SVG seat map powered by the **EP Open Data API v2**, color-coded across the political spectrum (`The Left`, `Greens/EFA`, `S&D`, `Renew`, `EPP`, `ECR`, `PfE`, `ESN`, `NI`). Click any individual seat or filter by political group / EU-27 country.
-- **Ordinary Legislative Procedure (OLP) & Roll-Call Vote Tracker:** Follow EU laws (`AI Act`, `CBAM`, `EDIP Defence Programme`, `Digital Euro`, `Clean Industrial Deal`, `Enlargement Growth Facility` + live EP procedures) from **Commission Proposal → EP Committee → Plenary 1st Reading → Council Position → Trilogue → Adopted Law**, complete with political group **For / Against / Abstain** roll-call vote breakdowns.
-- **100% Client-Side AI Engine (Zero Paid API Keys):** Runs directly in the browser over Grafana DataFrames to summarize official EU bulletins (**TextRank vs TF-IDF** live benchmark) and measure **EU Institutional Semantic Convergence (4×4 Cosine Similarity Matrix)**.
+**EUforEveryone** unifies these fragmented official EU data streams inside a clean, single-viewport **Grafana** workspace built for anyone worldwide:
+- **Interactive Global & Europe Map (with Multi-Region Country Taxonomy):** Effortless mouse-only zoom & pan, real Wikimedia Commons institutional logos on Brussels, Strasbourg, and Frankfurt, multi-region classifications (e.g., Türkiye across *Europe & Neighborhood · Black Sea · Middle East*), and `Direct Country` vs `Regional / EU-Wide` tabs.
+- **EU Parliamentary & Commission Mandate Terms (Synced with Grafana's Time Bar):** Filter by real 5-year EU election terms (`10th Term von der Leyen II`, `9th Term von der Leyen I`, `8th Term Juncker`, `7th Term Barroso II`, `6th Term Barroso I`, `5th Term Prodi`, `Pre-1999 Delors & Santer`) — automatically driving Grafana's native time range via `onChangeTimeRange`.
+- **131,706+ Federated Live EU News Archive (DW Editorial Layout):** 40-by-40 pagination, instant page jump, 12 live EU policy categories with dynamic scope counts, full-text synonym search (`Türkiye` ↔ `Turkey`), Today's live breaking RSS, and persistent SQLite storage.
+- **719-Seat Interactive Parliament Hemicycle & Individual MEP AI Citizen Insight:** Powered by **EP Open Data API v2** + **HowTheyVote.eu**, featuring real Wikimedia party logos, official MEP portraits, decoded committee roles, individual roll-call votes, **Votes Against Own Party (Party Dissent)**, and Strasbourg speeches.
+- **2,577+ Searchable Historical EU Laws & Variable-Length Institutional Timelines:** Explore laws across Parliamentary Terms with authentic variable-length timelines (including committee referrals and loop-backs) and on-demand party-by-party roll-call vote breakdowns.
 
 ---
 

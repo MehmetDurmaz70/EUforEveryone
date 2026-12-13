@@ -3,8 +3,14 @@ import express from 'express';
 import http from 'http';
 import { WebSocket, WebSocketServer } from 'ws';
 import { COUNTRY_BY_ISO3 } from './data/geoKeywords';
+import { FALLBACK_PROCEDURES } from './data/fallbackData';
 import { getEcArchiveFacets, getEcArchiveTotalRecords, searchEcLiveArchive } from './fetchers/ecHistoricalFetcher';
 import { fetchMepDetailedProfile } from './fetchers/epApiFetcher';
+import {
+  fetchHowTheyVoteLawDetail,
+  getLawsArchiveTotalCount,
+  searchHowTheyVoteArchive,
+} from './fetchers/votesFetcher';
 import { EuFeedStore } from './services/feedStore';
 import { GeoScope, InstitutionId } from './types';
 
@@ -115,21 +121,33 @@ app.get('/api/archive', async (req, res) => {
     ecRes.items = tagged;
   }
 
-  // On Page 1 (newest first), merge matching local non-Commission (Council/EP/ECB) bulletins cleanly
+  // On Page 1 (newest first), ALWAYS merge fresh live SQLite/RSS bulletins (Today's Commission/Council/EP/ECB items!)
+  // so "All + Newest First" always displays Today's breaking EU developments right at the top!
   const fromMs = fromDate ? new Date(`${fromDate}T00:00:00Z`).getTime() : null;
   const toMs = toDate ? new Date(`${toDate}T23:59:59Z`).getTime() : null;
+  const localPool = q ? store.searchDocuments(q, 50) : store.getSnapshot({ limit: 80 }).news;
+  const scopeLow = scope.toLowerCase();
   const localHits =
-    page === 1 && sort === 'desc' && q
-      ? store
-          .searchDocuments(q, 40)
+    page === 1 && sort === 'desc'
+      ? localPool
           .filter((item) => {
-            if (item.institution === 'commission') return false; // EC already covered by live archive
             if (category !== 'All' && item.policyArea !== category) return false;
+            if (scope !== 'All Scopes') {
+              const regs = [item.region, ...(item.regions || [])].map((r) => r.toLowerCase());
+              if (scopeLow === 'eu-wide') {
+                if (item.geoScope !== 'eu-wide' && !regs.includes('eu-wide')) return false;
+              } else if (scopeLow === 'middle east') {
+                if (!regs.some((r) => r.includes('middle east') || r === 'mena')) return false;
+              } else if (!regs.some((r) => r.includes(scopeLow))) {
+                return false;
+              }
+            }
             const ts = new Date(item.publishedAt).getTime();
             if (fromMs && ts < fromMs) return false;
             if (toMs && ts > toMs) return false;
             return true;
           })
+          .slice(0, 14)
       : [];
 
   const seen = new Set<string>();
@@ -328,7 +346,86 @@ app.get('/api/portrait', async (req, res) => {
 
 app.get('/api/procedures', (req, res) => {
   const snap = store.getSnapshot(parseFilters(req.query));
-  res.json({ timestamp: snap.timestamp, total: snap.procedures.length, procedures: snap.procedures });
+  res.json({
+    timestamp: snap.timestamp,
+    total: snap.procedures.length,
+    lawsArchiveTotal: getLawsArchiveTotalCount(),
+    procedures: snap.procedures,
+  });
+});
+
+// Federated 2,577+ Full Historical EU Laws & Parliamentary Votes Archive (Paginated + Searchable!)
+app.get('/api/laws/archive', async (req, res) => {
+  const q = typeof req.query.q === 'string' ? req.query.q.trim() : '';
+  const status = typeof req.query.status === 'string' ? req.query.status.trim() : 'all';
+  const term = typeof req.query.term === 'string' ? req.query.term.trim() : 'all';
+  const sort: 'desc' | 'asc' = req.query.sort === 'asc' ? 'asc' : 'desc';
+  const page = Math.max(1, Number(req.query.page || 1));
+  const pageSize = Math.min(40, Math.max(10, Number(req.query.pageSize || 30)));
+
+  const htv = await searchHowTheyVoteArchive({ query: q, page, pageSize, sort, term });
+
+  // Merge landmark curated OLP bills (AI Act, CBAM, EDIP, Digital Euro...) on Page 1 when matching query
+  const qLow = q.toLowerCase();
+  const landmarkMatches =
+    page === 1
+      ? FALLBACK_PROCEDURES.filter((p) => {
+          if (!qLow) return true;
+          return `${p.title} ${p.shortTitle} ${p.reference} ${p.policyArea} ${p.summary}`
+            .toLowerCase()
+            .includes(qLow);
+        })
+      : [];
+
+  const seen = new Set<string>();
+  let items = [...landmarkMatches, ...htv.items].filter((p) => {
+    const k = `${p.reference.toUpperCase()}-${p.shortTitle.slice(0, 24).toLowerCase()}`;
+    if (seen.has(k)) return false;
+    seen.add(k);
+    return true;
+  });
+
+  if (status === 'completed' || status === 'adopted') {
+    items = items.filter((p) => p.currentStage === 'adopted' || p.progressPercent === 100);
+  } else if (status === 'active') {
+    items = items.filter((p) => p.currentStage !== 'adopted' && p.progressPercent !== 100);
+  }
+
+  items.sort((a, b) =>
+    sort === 'asc'
+      ? new Date(a.introducedDate || a.lastUpdated).getTime() - new Date(b.introducedDate || b.lastUpdated).getTime()
+      : new Date(b.lastUpdated || b.introducedDate).getTime() - new Date(a.lastUpdated || a.introducedDate).getTime()
+  );
+
+  res.json({
+    query: q,
+    status,
+    term,
+    sort,
+    page,
+    pageSize,
+    lawsArchiveTotal: getLawsArchiveTotalCount(),
+    matchingTotal: Math.max(htv.totalMatching, items.length),
+    totalPages: htv.totalPages,
+    hasMore: htv.hasMore,
+    items,
+  });
+});
+
+// On-demand exact party-by-party roll-call vote breakdown for ANY of the 2,577+ EU laws!
+app.get('/api/laws/:id/detail', async (req, res) => {
+  const id = String(req.params.id || '').trim();
+  const localLandmark = FALLBACK_PROCEDURES.find((p) => p.id === id);
+  if (localLandmark) {
+    res.json(localLandmark);
+    return;
+  }
+  const detail = await fetchHowTheyVoteLawDetail(id);
+  if (!detail) {
+    res.status(404).json({ error: 'Law detail not found' });
+    return;
+  }
+  res.json(detail);
 });
 
 app.post('/api/refresh', async (_req, res) => {

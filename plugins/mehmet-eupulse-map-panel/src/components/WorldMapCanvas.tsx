@@ -108,11 +108,14 @@ export const WorldMapCanvas: React.FC<Props> = ({
   };
 
   const handleWheel = (e: React.WheelEvent) => {
-    // Allow normal mouse-wheel to scroll the Grafana page smoothly; zoom only with Ctrl+Scroll or +/- buttons
-    if (!e.ctrlKey && !e.metaKey) return;
+    // Effortless mouse-only zoom inside the dedicated full-viewport Map tab (no double-scroll conflict!)
     e.preventDefault();
-    const delta = e.deltaY < 0 ? 1.16 : 0.86;
-    setZoomFactor((z) => Math.max(0.75, Math.min(5, Number((z * delta).toFixed(2)))));
+    const delta = e.deltaY < 0 ? 1.15 : 0.87;
+    setZoomFactor((z) => Math.max(0.75, Math.min(5.5, Number((z * delta).toFixed(2)))));
+  };
+
+  const handleDoubleClick = () => {
+    setZoomFactor((z) => Math.min(5.5, Number((z * 1.35).toFixed(2))));
   };
 
   const handleMouseDown = (e: React.MouseEvent) => {
@@ -161,6 +164,7 @@ export const WorldMapCanvas: React.FC<Props> = ({
         userSelect: 'none',
       }}
       onWheel={handleWheel}
+      onDoubleClick={handleDoubleClick}
       onMouseDown={handleMouseDown}
       onMouseMove={handleMouseMove}
       onMouseUp={handleMouseUp}

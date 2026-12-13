@@ -216,7 +216,7 @@ export interface MapPanelOptions {
 
 export type MapCameraPreset = 'world' | 'europe' | 'africa' | 'mena' | 'asia' | 'americas';
 
-export type WorkspaceTab = 'map' | 'institutions' | 'laws' | 'guide';
+export type WorkspaceTab = 'map' | 'news' | 'institutions' | 'laws' | 'guide';
 
 export type DrawerSelection =
   | { kind: 'country'; iso3: string; name: string }

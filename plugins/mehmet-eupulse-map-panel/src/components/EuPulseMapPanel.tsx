@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { PanelProps } from '@grafana/data';
 import { COUNTRY_META_LIST, INSTITUTION_LABELS } from '../data/countryLookup';
+import { EU_PARLIAMENTARY_TERMS, EuTermId, resolveEuTermDates } from '../data/euTerms';
 import { DW_COLORS, DW_FONT } from '../theme/dwTokens';
 import {
   DrawerSelection,
@@ -19,6 +20,7 @@ import { EuFlagImg } from './EuBranding';
 import { EuCitizenGuide } from './EuCitizenGuide';
 import { InstitutionsHub } from './InstitutionsHub';
 import { LeftLawRoadmapDrawer } from './LeftLawRoadmapDrawer';
+import { NewsArchiveTab } from './NewsArchiveTab';
 import { OlpProcedureTracker } from './OlpProcedureTracker';
 import { RightInspectorDrawer } from './RightInspectorDrawer';
 import { WorldMapCanvas } from './WorldMapCanvas';
@@ -76,7 +78,7 @@ function parseNewsFromFrame(frame: any): EuNewsItem[] {
   return items;
 }
 
-export const EuPulseMapPanel: React.FC<Props> = ({ options, data, width, height }) => {
+export const EuPulseMapPanel: React.FC<Props> = ({ options, data, width, height, onChangeTimeRange }) => {
   const [activeTab, setActiveTab] = useState<WorkspaceTab>('map');
   const [cameraPreset, setCameraPreset] = useState<MapCameraPreset>(
     options.defaultView === 'europe' ? 'europe' : 'world'
@@ -85,6 +87,11 @@ export const EuPulseMapPanel: React.FC<Props> = ({ options, data, width, height 
     new Set(['commission', 'parliament', 'council', 'ecb'])
   );
   const [searchQuery, setSearchQuery] = useState<string>('');
+  const [archiveSearch, setArchiveSearch] = useState<string>('');
+  const [archiveScope, setArchiveScope] = useState<string>('All Scopes');
+  const [termId, setTermId] = useState<EuTermId>('all');
+  const [customFrom, setCustomFrom] = useState<string>('2021-01-01');
+  const [customTo, setCustomTo] = useState<string>(new Date().toISOString().slice(0, 10));
   const [selection, setSelection] = useState<DrawerSelection>(null);
   const [leftLawsOpen, setLeftLawsOpen] = useState<boolean>(false);
   const [selectedLawId, setSelectedLawId] = useState<string | undefined>(undefined);
@@ -95,7 +102,33 @@ export const EuPulseMapPanel: React.FC<Props> = ({ options, data, width, height 
   const [knownArchiveTotals, setKnownArchiveTotals] = useState<Record<string, number>>({});
   const [refreshing, setRefreshing] = useState(false);
 
-  // Cross-panel synchronization helper (Map <-> Bottom DW News Archive)
+  const { fromDate: activeFromDate, toDate: activeToDate } = useMemo(
+    () => resolveEuTermDates(termId, customFrom, customTo),
+    [termId, customFrom, customTo]
+  );
+
+  // Changing EU Parliamentary Term updates Grafana's OWN top-right time bar via official onChangeTimeRange!
+  const handleTermChange = (nextTerm: EuTermId) => {
+    setTermId(nextTerm);
+    if (nextTerm !== 'custom') {
+      const resolved = resolveEuTermDates(nextTerm, customFrom, customTo);
+      if (resolved.fromMs && resolved.toMs && typeof onChangeTimeRange === 'function') {
+        onChangeTimeRange({ from: resolved.fromMs, to: resolved.toMs });
+      }
+    }
+  };
+
+  const handleCustomDatesChange = (nextFrom: string, nextTo: string) => {
+    setCustomFrom(nextFrom);
+    setCustomTo(nextTo);
+    const fMs = nextFrom ? Date.parse(`${nextFrom}T00:00:00Z`) : undefined;
+    const tMs = nextTo ? Date.parse(`${nextTo}T23:59:59Z`) : Date.now();
+    if (fMs && tMs && tMs > fMs && typeof onChangeTimeRange === 'function') {
+      onChangeTimeRange({ from: fMs, to: tMs });
+    }
+  };
+
+  // Cross-panel synchronization helper (also keeps standalone Timeline panel synced if used)
   const broadcastSync = (detail: Record<string, unknown>) => {
     try {
       window.dispatchEvent(new CustomEvent('euforcitizens:sync', { detail: { source: 'map', ...detail } }));
@@ -104,11 +137,15 @@ export const EuPulseMapPanel: React.FC<Props> = ({ options, data, width, height 
 
   const selectCountrySynced = (iso3: string, name: string) => {
     setSelection({ kind: 'country', iso3, name });
+    setArchiveScope('All Scopes');
+    setArchiveSearch(name);
     broadcastSync({ kind: 'country', iso3, countryName: name });
   };
 
   const selectScopeSynced = (label: string, scopeType: 'eu-wide' | 'region', canonicalScope: string) => {
     setSelection({ kind: 'scope', label, scopeType });
+    setArchiveSearch('');
+    setArchiveScope(canonicalScope);
     broadcastSync({ kind: 'scope', scope: canonicalScope });
   };
 
@@ -273,20 +310,21 @@ export const EuPulseMapPanel: React.FC<Props> = ({ options, data, width, height 
           zIndex: 20,
         }}
       >
-        {/* Left: Official EU Flag + 4 Clean Navigation Tabs */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, paddingRight: 12, borderRight: '1px solid #E2E8F0' }}>
+        {/* Left: Official EU Flag + EUforEveryone Brand + 5 Clean Full-Viewport Tabs */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 5, overflowX: 'auto' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, paddingRight: 10, borderRight: '1px solid #E2E8F0', flexShrink: 0 }}>
             <EuFlagImg width={26} height={17} />
-            <span style={{ fontSize: 13.5, fontWeight: 800, color: '#003399', letterSpacing: '0.01em', whiteSpace: 'nowrap' }}>
-              EUforCitizens
+            <span style={{ fontSize: 14, fontWeight: 800, color: '#003399', letterSpacing: '-0.01em', whiteSpace: 'nowrap' }}>
+              EUforEveryone
             </span>
           </div>
 
           {(
             [
               { id: 'map', label: 'Map' },
-              { id: 'institutions', label: `Institutions & Parliament (${meps.length || 720})` },
-              { id: 'laws', label: `Laws & Votes (${procedures.length})` },
+              { id: 'news', label: 'News Archive (131k+)' },
+              { id: 'institutions', label: `Parliament & Organs (${meps.length || 719})` },
+              { id: 'laws', label: 'Laws & Votes (2,577+)' },
               { id: 'guide', label: 'EU 101' },
             ] as Array<{ id: WorkspaceTab; label: string }>
           ).map((tab) => {
@@ -297,10 +335,10 @@ export const EuPulseMapPanel: React.FC<Props> = ({ options, data, width, height 
                 type="button"
                 onClick={() => setActiveTab(tab.id)}
                 style={{
-                  padding: '6px 12px',
+                  padding: '6px 11px',
                   fontSize: 12,
-                  fontWeight: active ? 700 : 500,
-                  borderRadius: 6,
+                  fontWeight: active ? 700 : 600,
+                  borderRadius: 4,
                   border: active ? '1px solid #003399' : '1px solid transparent',
                   background: active ? '#003399' : 'transparent',
                   color: active ? '#FFFFFF' : '#334155',
@@ -314,19 +352,43 @@ export const EuPulseMapPanel: React.FC<Props> = ({ options, data, width, height 
           })}
         </div>
 
-        {/* Right: Search + Refresh + Live Status */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+        {/* Right: EU Parliamentary Term Selector (syncs Grafana time bar!) + Quick Search + Refresh */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 7, flexShrink: 0 }}>
+          <select
+            value={termId}
+            onChange={(e) => handleTermChange(e.target.value as EuTermId)}
+            title="Select EU Parliamentary & Commission Mandate Term (automatically updates Grafana's top-right time bar!)"
+            style={{
+              maxWidth: 195,
+              padding: '5px 8px',
+              fontSize: 11.5,
+              fontWeight: 700,
+              borderRadius: 4,
+              background: '#EFF4FB',
+              border: '1px solid #BFDBFE',
+              color: '#003399',
+              cursor: 'pointer',
+              outline: 'none',
+            }}
+          >
+            {EU_PARLIAMENTARY_TERMS.map((t) => (
+              <option key={t.id} value={t.id}>
+                {t.shortLabel}
+              </option>
+            ))}
+          </select>
+
           <div style={{ position: 'relative' }}>
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search country, organ, or EU law..."
+              placeholder="Jump to country or organ..."
               style={{
-                width: 220,
-                padding: '6px 10px',
-                fontSize: 12,
-                borderRadius: 6,
+                width: 175,
+                padding: '6px 9px',
+                fontSize: 11.5,
+                borderRadius: 4,
                 background: '#F7F9FC',
                 border: '1px solid #CBD5E1',
                 color: '#0F172A',
@@ -560,10 +622,17 @@ export const EuPulseMapPanel: React.FC<Props> = ({ options, data, width, height 
             apiUrl={apiUrl}
             summarizerMode={summarizerMode}
             sortOrder={sortOrder}
+            fromDate={activeFromDate}
+            toDate={activeToDate}
             onSortOrderChange={handleSortOrderChange}
             onCountryTotalResolved={(iso3, total) =>
               setKnownArchiveTotals((prev) => (prev[iso3] === total ? prev : { ...prev, [iso3]: total }))
             }
+            onOpenInNewsArchive={({ query, scope: sc }) => {
+              if (query !== undefined) setArchiveSearch(query);
+              if (sc !== undefined) setArchiveScope(sc);
+              setActiveTab('news');
+            }}
             onSummarizerModeChange={setSummarizerMode}
             onSelectCountry={selectCountrySynced}
             onSelectProcedure={(procedureId) => {
@@ -619,45 +688,74 @@ export const EuPulseMapPanel: React.FC<Props> = ({ options, data, width, height 
         </>
       )}
 
-      {/* TAB 2: INSTITUTIONS & PARLIAMENT HEMICYCLE */}
+      {/* TAB 2: FULL-VIEWPORT NEWS ARCHIVE (131,706+ LIVE RECORDS — ZERO DOUBLE SCROLL!) */}
+      {activeTab === 'news' && (
+        <div style={{ position: 'absolute', top: 50, left: 0, right: 0, bottom: 0, overflow: 'hidden' }}>
+          <NewsArchiveTab
+            apiUrl={apiUrl}
+            initialItems={filteredNews}
+            termId={termId}
+            customFrom={customFrom}
+            customTo={customTo}
+            onTermChange={handleTermChange}
+            onCustomDatesChange={handleCustomDatesChange}
+            scope={archiveScope}
+            onScopeChange={setArchiveScope}
+            search={archiveSearch}
+            onSearchChange={setArchiveSearch}
+            sortOrder={sortOrder}
+            onSortOrderChange={handleSortOrderChange}
+          />
+        </div>
+      )}
+
+      {/* TAB 3: INSTITUTIONS & PARLIAMENT HEMICYCLE */}
       {activeTab === 'institutions' && (
-        <InstitutionsHub
-          institutions={institutions}
-          meps={meps}
-          politicalGroups={politicalGroups}
-          procedures={procedures}
-          apiUrl={apiUrl}
-          onSelectCountry={(iso3, name) => {
-            setActiveTab('map');
-            setSelection({ kind: 'country', iso3, name });
-          }}
-        />
+        <div style={{ position: 'absolute', top: 50, left: 0, right: 0, bottom: 0, overflow: 'hidden' }}>
+          <InstitutionsHub
+            institutions={institutions}
+            meps={meps}
+            politicalGroups={politicalGroups}
+            procedures={procedures}
+            apiUrl={apiUrl}
+            onSelectCountry={(iso3, name) => {
+              setActiveTab('map');
+              selectCountrySynced(iso3, name);
+            }}
+          />
+        </div>
       )}
 
-      {/* TAB 3: FULL LAWS & ROLL-CALL VOTES */}
+      {/* TAB 4: FULL HISTORICAL LAWS & ROLL-CALL VOTES (2,577+ SEARCHABLE & PAGINATED) */}
       {activeTab === 'laws' && (
-        <OlpProcedureTracker
-          procedures={procedures}
-          initialProcedureId={selectedLawId}
-          fullWidth
-          onSelectCountry={(iso3, name) => {
-            setActiveTab('map');
-            setSelection({ kind: 'country', iso3, name });
-          }}
-        />
+        <div style={{ position: 'absolute', top: 50, left: 0, right: 0, bottom: 0, overflow: 'hidden' }}>
+          <OlpProcedureTracker
+            procedures={procedures}
+            apiUrl={apiUrl}
+            activeTermId={termId}
+            initialProcedureId={selectedLawId}
+            fullWidth
+            onSelectCountry={(iso3, name) => {
+              setActiveTab('map');
+              selectCountrySynced(iso3, name);
+            }}
+          />
+        </div>
       )}
 
-      {/* TAB 4: EU 101 CITIZEN GUIDE */}
+      {/* TAB 5: EU 101 CITIZEN GUIDE */}
       {activeTab === 'guide' && (
-        <EuCitizenGuide
-          institutions={institutions}
-          politicalGroups={politicalGroups}
-          onNavigateTab={setActiveTab}
-          onJumpToAfrica={() => {
-            setCameraPreset('africa');
-            setActiveTab('map');
-          }}
-        />
+        <div style={{ position: 'absolute', top: 50, left: 0, right: 0, bottom: 0, overflow: 'hidden' }}>
+          <EuCitizenGuide
+            institutions={institutions}
+            politicalGroups={politicalGroups}
+            onNavigateTab={setActiveTab}
+            onJumpToAfrica={() => {
+              setCameraPreset('africa');
+              setActiveTab('map');
+            }}
+          />
+        </div>
       )}
     </div>
   );

@@ -1,34 +1,32 @@
 {
   "uid": "eu-pulse-overview",
-  "title": "EUforCitizens — European Union Global & Legislative Observatory",
-  "description": "MIS 233 Advanced Web Development (Boğaziçi University) x European Economics & Politics (Utrecht University) — Developed by Mehmet Durmaz",
-  "tags": ["eu-for-citizens", "mis233", "european-union", "ai", "websocket"],
+  "title": "EUforEveryone — Global European Union Observatory",
+  "tags": ["eu", "euforeveryone", "mis233", "mehmet-durmaz"],
   "timezone": "browser",
   "schemaVersion": 39,
   "version": 4,
+  "refresh": "1m",
+  "style": "light",
   "time": {
     "from": "now-5y",
     "to": "now"
   },
-  "refresh": "1m",
-  "editable": true,
-  "style": "light",
   "panels": [
     {
       "id": 1,
       "type": "mehmet-eupulse-map-panel",
-      "title": "EUforCitizens — Interactive Map, Parliament & Active Legislation",
-      "gridPos": { "x": 0, "y": 0, "w": 24, "h": 21 },
+      "title": "",
+      "transparent": true,
+      "gridPos": { "x": 0, "y": 0, "w": 24, "h": 24 },
       "datasource": {
         "type": "mehmet-eupulse-datasource",
-        "uid": "eupulse-live-ds"
+        "uid": "eu-pulse-ds"
       },
       "targets": [
         {
           "refId": "A",
           "institutions": ["commission", "parliament", "council", "ecb"],
           "policyArea": "All",
-          "useWebSocket": true,
           "limit": 600
         }
       ],
@@ -37,31 +35,8 @@
         "defaultView": "world",
         "summarizerMode": "textrank",
         "showPulseRings": true,
-        "accentColor": "#003399",
-        "showAiBenchmark": false
-      }
-    },
-    {
-      "id": 3,
-      "type": "mehmet-eupulse-timeline-panel",
-      "title": "EU Chronological Reports & Decisions Archive (2021–2026)",
-      "gridPos": { "x": 0, "y": 21, "w": 24, "h": 17 },
-      "datasource": {
-        "type": "mehmet-eupulse-datasource",
-        "uid": "eupulse-live-ds"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "institutions": ["commission", "parliament", "council", "ecb"],
-          "policyArea": "All",
-          "useWebSocket": true,
-          "limit": 600
-        }
-      ],
-      "options": {
-        "developerName": "Developed by Mehmet Durmaz",
-        "showAiSummaries": true
+        "showAiBenchmark": false,
+        "accentColor": "#003399"
       }
     }
   ]
