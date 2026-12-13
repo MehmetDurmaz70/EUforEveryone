@@ -122,6 +122,52 @@ export const COUNTRY_META_LIST: CountryMeta[] = [
 export const BY_NUMERIC_ID = new Map(COUNTRY_META_LIST.map((c) => [c.numericId, c]));
 export const BY_ISO3 = new Map(COUNTRY_META_LIST.map((c) => [c.iso3, c]));
 
+// Multi-region geopolitical memberships (countries like Türkiye, Egypt, Ukraine, Greece belong to multiple EU scopes!)
+export const MULTI_REGION_MAP: Record<string, string[]> = {
+  TUR: ['Europe & Neighborhood', 'Black Sea', 'Middle East'],
+  EGY: ['Africa', 'Middle East'],
+  MAR: ['Africa', 'Middle East'],
+  TUN: ['Africa', 'Middle East'],
+  LBY: ['Africa', 'Middle East'],
+  DZA: ['Africa', 'Middle East'],
+  UKR: ['Europe & Neighborhood', 'Black Sea'],
+  GEO: ['Europe & Neighborhood', 'Black Sea'],
+  RUS: ['Europe & Neighborhood', 'Black Sea'],
+  ARM: ['Europe & Neighborhood', 'Black Sea'],
+  AZE: ['Europe & Neighborhood', 'Black Sea'],
+  MDA: ['Europe & Neighborhood', 'Black Sea'],
+  ROU: ['EU-27', 'Black Sea'],
+  BGR: ['EU-27', 'Black Sea', 'Western Balkans'],
+  GRC: ['EU-27', 'Middle East', 'Western Balkans'],
+  CYP: ['EU-27', 'Middle East'],
+  HRV: ['EU-27', 'Western Balkans'],
+  SVN: ['EU-27', 'Western Balkans'],
+  SRB: ['Europe & Neighborhood', 'Western Balkans'],
+  ALB: ['Europe & Neighborhood', 'Western Balkans'],
+  MNE: ['Europe & Neighborhood', 'Western Balkans'],
+  BIH: ['Europe & Neighborhood', 'Western Balkans'],
+  MKD: ['Europe & Neighborhood', 'Western Balkans'],
+  ISR: ['Middle East'],
+  PSE: ['Middle East'],
+  IRN: ['Middle East'],
+  SYR: ['Middle East'],
+  LBN: ['Middle East'],
+  JOR: ['Middle East'],
+  YEM: ['Middle East'],
+  IRQ: ['Middle East'],
+  SAU: ['Middle East'],
+};
+
+export function getCountryRegions(iso3: string): string[] {
+  const code = (iso3 || '').toUpperCase();
+  if (MULTI_REGION_MAP[code]) return MULTI_REGION_MAP[code];
+  const meta = BY_ISO3.get(code);
+  if (!meta) return ['Global'];
+  if (meta.region === 'MENA') return ['Middle East'];
+  if (meta.region === 'Asia-Pacific') return ['Indo-Pacific'];
+  return [meta.region];
+}
+
 export const INSTITUTION_COLORS: Record<string, string> = {
   commission: '#2563EB',
   parliament: '#7C3AED',

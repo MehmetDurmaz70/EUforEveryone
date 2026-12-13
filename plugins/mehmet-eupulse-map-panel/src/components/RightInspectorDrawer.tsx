@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { summarizeTextRank, summarizeTfIdf } from '../ai/clientAiEngine';
-import { BY_ISO3, INSTITUTION_COLORS, INSTITUTION_LABELS } from '../data/countryLookup';
+import { BY_ISO3, getCountryRegions, INSTITUTION_COLORS, INSTITUTION_LABELS } from '../data/countryLookup';
 import { DW_COLORS, DW_FONT } from '../theme/dwTokens';
 import {
   DrawerSelection,
@@ -23,6 +23,9 @@ interface Props {
   procedures: LegislativeProcedure[];
   apiUrl: string;
   summarizerMode: 'textrank' | 'tfidf';
+  sortOrder: 'desc' | 'asc';
+  onSortOrderChange: (sort: 'desc' | 'asc') => void;
+  onCountryTotalResolved?: (iso3: string, total: number) => void;
   onSummarizerModeChange: (mode: 'textrank' | 'tfidf') => void;
   onSelectCountry: (iso3: string, name: string) => void;
   onSelectProcedure: (procedureId: string) => void;
@@ -38,6 +41,9 @@ export const RightInspectorDrawer: React.FC<Props> = ({
   procedures,
   apiUrl,
   summarizerMode,
+  sortOrder,
+  onSortOrderChange,
+  onCountryTotalResolved,
   onSummarizerModeChange,
   onSelectCountry,
   onSelectProcedure,
@@ -61,14 +67,16 @@ export const RightInspectorDrawer: React.FC<Props> = ({
     if (!selection || selection.kind !== 'country') return;
     let cancelled = false;
     setLoadingDeepCountry(true);
-    fetch(`${apiUrl}/api/country/${encodeURIComponent(selection.iso3)}/archive?page=1&pageSize=20`)
+    fetch(`${apiUrl}/api/country/${encodeURIComponent(selection.iso3)}/archive?page=1&pageSize=40&sort=${sortOrder}`)
       .then((r) => r.json())
       .then((d) => {
         if (cancelled) return;
         if (Array.isArray(d?.items)) {
+          const total = Number(d.matchingTotal || d.items.length);
           setDeepCountryItems(d.items);
-          setDeepCountryTotal(Number(d.matchingTotal || d.items.length));
+          setDeepCountryTotal(total);
           setDeepCountryHasMore(Boolean(d.hasMore));
+          if (total > 0) onCountryTotalResolved?.(selection.iso3, total);
         }
       })
       .catch(() => {})
@@ -78,13 +86,13 @@ export const RightInspectorDrawer: React.FC<Props> = ({
     return () => {
       cancelled = true;
     };
-  }, [selection, apiUrl]);
+  }, [selection, apiUrl, sortOrder]);
 
   const loadMoreCountryArchive = () => {
     if (!selection || selection.kind !== 'country' || loadingDeepCountry) return;
     const nextPage = deepCountryPage + 1;
     setLoadingDeepCountry(true);
-    fetch(`${apiUrl}/api/country/${encodeURIComponent(selection.iso3)}/archive?page=${nextPage}&pageSize=20`)
+    fetch(`${apiUrl}/api/country/${encodeURIComponent(selection.iso3)}/archive?page=${nextPage}&pageSize=40&sort=${sortOrder}`)
       .then((r) => r.json())
       .then((d) => {
         if (Array.isArray(d?.items)) {
@@ -236,9 +244,7 @@ export const RightInspectorDrawer: React.FC<Props> = ({
                   {selection.name}
                 </div>
                 <div style={{ fontSize: 11, color: DW_COLORS.inkSoft, fontWeight: 600 }}>
-                  {BY_ISO3.get(selection.iso3)?.isEuMember
-                    ? 'EU-27 Member State'
-                    : BY_ISO3.get(selection.iso3)?.region || 'Global Partner'}
+                  {getCountryRegions(selection.iso3).join(' · ')}
                 </div>
               </>
             )}
@@ -331,7 +337,8 @@ export const RightInspectorDrawer: React.FC<Props> = ({
 
         {selection.kind === 'country' && (() => {
           const meta = BY_ISO3.get(selection.iso3);
-          const localDirect = news.filter((n) => n.countries.includes(selection.iso3));
+          const countryRegions = getCountryRegions(selection.iso3).map((r) => r.toLowerCase());
+          const localDirect = sortOrder === 'desc' ? news.filter((n) => n.countries.includes(selection.iso3)) : [];
           const directSeen = new Set<string>();
           const directNews = [...localDirect, ...deepCountryItems]
             .filter((item) => {
@@ -340,24 +347,33 @@ export const RightInspectorDrawer: React.FC<Props> = ({
               directSeen.add(k);
               return true;
             })
-            .sort((a, b) => new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime());
-          const regionalEuWideNews = news.filter((n) => {
-            if (n.countries.includes(selection.iso3)) return false;
-            if (meta?.isEuMember && (n.geoScope === 'eu-wide' || n.region === 'EU-Wide')) return true;
-            const countryReg = (meta?.region || '').toLowerCase();
-            const itemRegs = [n.region, ...(n.regions || [])].map((r) => r.toLowerCase());
-            if (selection.iso3 === 'TUR' && itemRegs.some((r) => r.includes('black sea') || r.includes('middle east') || r.includes('neighborhood'))) {
-              return true;
-            }
-            return countryReg !== '' && itemRegs.some((r) => r === countryReg || (countryReg === 'mena' && r.includes('middle east')));
-          });
+            .sort((a, b) =>
+              sortOrder === 'asc'
+                ? new Date(a.publishedAt).getTime() - new Date(b.publishedAt).getTime()
+                : new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime()
+            );
+          const regionalEuWideNews = news
+            .filter((n) => {
+              if (n.countries.includes(selection.iso3)) return false;
+              if (meta?.isEuMember && (n.geoScope === 'eu-wide' || n.region === 'EU-Wide')) return true;
+              const itemRegs = [n.region, ...(n.regions || [])].map((r) => r.toLowerCase());
+              return countryRegions.some((cr) =>
+                itemRegs.some((ir) => ir.includes(cr) || (cr === 'middle east' && ir === 'mena'))
+              );
+            })
+            .sort((a, b) =>
+              sortOrder === 'asc'
+                ? new Date(a.publishedAt).getTime() - new Date(b.publishedAt).getTime()
+                : new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime()
+            );
           const activeList = countryTab === 'direct' ? directNews : regionalEuWideNews;
           const activeInsts = Array.from(new Set(directNews.map((n) => n.institution)));
           const relatedProcs = procedures.filter((p) => p.affectedCountries.includes(selection.iso3));
+          const unifiedDirectCount = deepCountryTotal > 0 ? deepCountryTotal : directNews.length;
 
           return (
             <>
-              {/* Clean 2-Tab Separation: Direct Country vs Regional & EU-Wide */}
+              {/* Clean 2-Tab Separation: Direct Country (Unified Live Archive Total!) vs Multi-Region / EU-Wide */}
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, fontFamily: DW_FONT }}>
                 <button
                   type="button"
@@ -373,7 +389,7 @@ export const RightInspectorDrawer: React.FC<Props> = ({
                     color: countryTab === 'direct' ? '#FFFFFF' : DW_COLORS.ink,
                   }}
                 >
-                  Direct {selection.name} ({directNews.length})
+                  Direct {selection.name} ({unifiedDirectCount.toLocaleString()})
                 </button>
                 <button
                   type="button"
@@ -469,12 +485,29 @@ export const RightInspectorDrawer: React.FC<Props> = ({
               )}
 
               {countryTab === 'direct' && (loadingDeepCountry || deepCountryTotal > 0) && (
-                <div style={{ fontSize: 11, color: DW_COLORS.inkSoft, fontFamily: DW_FONT, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <div style={{ fontSize: 11, color: DW_COLORS.inkSoft, fontFamily: DW_FONT, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
                   <span>
                     {loadingDeepCountry
-                      ? `Querying 131,706+ official EU archive for ${selection.name}…`
-                      : `${deepCountryTotal.toLocaleString()} official EU archive records match ${selection.name}`}
+                      ? `Loading 40 ${selection.name} records…`
+                      : `Showing ${directNews.length} of ${deepCountryTotal.toLocaleString()} (synced below)`}
                   </span>
+                  <button
+                    type="button"
+                    onClick={() => onSortOrderChange(sortOrder === 'desc' ? 'asc' : 'desc')}
+                    style={{
+                      fontSize: 10.5,
+                      fontWeight: 700,
+                      padding: '2px 7px',
+                      borderRadius: 3,
+                      border: `1px solid ${DW_COLORS.borderStrong}`,
+                      background: '#FFFFFF',
+                      color: '#334155',
+                      cursor: 'pointer',
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    {sortOrder === 'desc' ? '↓ Newest' : '↑ Oldest'}
+                  </button>
                 </div>
               )}
 
@@ -500,8 +533,8 @@ export const RightInspectorDrawer: React.FC<Props> = ({
                       }}
                     >
                       {loadingDeepCountry
-                        ? 'Loading next archive page…'
-                        : `Load more ${selection.name} reports (Page ${deepCountryPage + 1})`}
+                        ? 'Loading next 40 records…'
+                        : `Load next 40 ${selection.name} reports (Page ${deepCountryPage + 1})`}
                     </button>
                   )}
                 </div>

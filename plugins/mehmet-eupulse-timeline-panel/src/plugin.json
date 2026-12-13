@@ -8,7 +8,7 @@
     "author": { "name": "Mehmet Durmaz" },
     "keywords": ["eu", "timeline", "news", "wire", "mis233"],
     "logos": { "small": "img/logo.svg", "large": "img/logo.svg" },
-    "version": "3.2.0",
+    "version": "3.3.0",
     "updated": "2026-12-13"
   },
   "dependencies": {

@@ -3,7 +3,7 @@ import { geoNaturalEarth1, geoPath } from 'd3-geo';
 import { feature } from 'topojson-client';
 // @ts-ignore - world-atlas ships plain JSON TopoJSON
 import worldAtlas from 'world-atlas/countries-110m.json';
-import { BY_NUMERIC_ID, INSTITUTION_COLORS, INSTITUTION_LABELS } from '../data/countryLookup';
+import { BY_NUMERIC_ID, getCountryRegions, INSTITUTION_COLORS, INSTITUTION_LABELS } from '../data/countryLookup';
 import { EuInstitution, EuNewsItem, InstitutionId, MapCameraPreset } from '../types';
 import { INSTITUTION_LOGO_URL } from './EuBranding';
 
@@ -16,6 +16,8 @@ interface Props {
   selectedCountryIso3?: string;
   selectedInstitutionId?: InstitutionId;
   showPulseRings: boolean;
+  knownArchiveTotals?: Record<string, number>;
+  rightDrawerOpen?: boolean;
   onSelectCountry: (iso3: string, name: string) => void;
   onSelectInstitution: (id: InstitutionId) => void;
   onCameraPresetChange: (preset: MapCameraPreset) => void;
@@ -54,6 +56,8 @@ export const WorldMapCanvas: React.FC<Props> = ({
   cameraPreset,
   selectedCountryIso3,
   selectedInstitutionId,
+  knownArchiveTotals = {},
+  rightDrawerOpen = false,
   onSelectCountry,
   onSelectInstitution,
   onCameraPresetChange,
@@ -195,8 +199,13 @@ export const WorldMapCanvas: React.FC<Props> = ({
                   const rect = e.currentTarget.ownerSVGElement?.getBoundingClientRect();
                   if (!rect) return;
                   const badges: Array<{ label: string; color: string }> = [];
-                  if (meta?.isEuMember) badges.push({ label: 'EU-27 Member', color: '#003399' });
-                  else if (meta?.region) badges.push({ label: meta.region, color: '#475569' });
+                  const regions = iso3 ? getCountryRegions(iso3) : [];
+                  regions.forEach((reg) => {
+                    badges.push({
+                      label: reg === 'EU-27' ? 'EU-27 Member' : reg,
+                      color: reg === 'EU-27' ? '#003399' : '#475569',
+                    });
+                  });
                   if (stat) {
                     Array.from(stat.institutions).forEach((inst) => {
                       badges.push({
@@ -205,15 +214,18 @@ export const WorldMapCanvas: React.FC<Props> = ({
                       });
                     });
                   }
+                  const knownTotal = iso3 ? knownArchiveTotals[iso3] : undefined;
                   setHover({
                     x: e.clientX - rect.left,
                     y: e.clientY - rect.top,
                     title: countryName,
-                    subtitle: stat
-                      ? `${stat.count} official EU report${stat.count > 1 ? 's' : ''} — click to read`
+                    subtitle: knownTotal
+                      ? `${knownTotal.toLocaleString()} official EU archive records — click to inspect`
+                      : stat
+                      ? `${stat.count} recent reports — click for full EU archive`
                       : meta?.isEuMember
-                      ? 'EU Member State'
-                      : 'Click to inspect EU relations',
+                      ? 'EU Member State — click for full EU archive'
+                      : 'Click to inspect full EU archive',
                     badges,
                   });
                 }}
@@ -384,20 +396,20 @@ export const WorldMapCanvas: React.FC<Props> = ({
         </div>
       </div>
 
-      {/* Crisp Light Hover Tooltip */}
-      {hover && (
+      {/* Crisp Light Hover Tooltip (never overlaps the right inspector drawer) */}
+      {hover && (!rightDrawerOpen || hover.x < width - 445) && (
         <div
           style={{
             position: 'absolute',
-            left: Math.min(width - 240, hover.x + 14),
+            left: Math.min(rightDrawerOpen ? width - 675 : width - 250, Math.max(14, hover.x + 14)),
             top: Math.max(12, hover.y - 12),
-            width: 225,
+            width: 235,
             background: '#FFFFFF',
             border: '1px solid #CBD5E1',
-            borderRadius: 8,
+            borderRadius: 6,
             padding: '9px 11px',
             pointerEvents: 'none',
-            zIndex: 25,
+            zIndex: 17,
             boxShadow: '0 8px 24px rgba(15,23,42,0.14)',
           }}
         >

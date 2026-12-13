@@ -71,26 +71,38 @@ app.get('/api/search', (req, res) => {
   res.json({ query: q, total: items.length, archiveTotalRecords: getEcArchiveTotalRecords(), items });
 });
 
-// Dynamic Live Category & Scope Facet Counts across 131,706+ EC Press Corner records
+// Dynamic Live Category & Scope Facet Counts across 131,706+ EC Press Corner records (supports date range!)
 app.get('/api/archive/facets', async (req, res) => {
   const scope = typeof req.query.scope === 'string' ? req.query.scope.trim() : 'All Scopes';
-  const facets = await getEcArchiveFacets(scope);
+  const fromDate = typeof req.query.fromDate === 'string' ? req.query.fromDate.trim() : undefined;
+  const toDate = typeof req.query.toDate === 'string' ? req.query.toDate.trim() : undefined;
+  const facets = await getEcArchiveFacets(scope, fromDate || undefined, toDate || undefined);
   res.json(facets);
 });
 
-// Federated 131,706+ Live EU Archive Pagination + Keyword/Scope/Category Search (caches fetched pages into SQLite!)
+// Federated 131,706+ Live EU Archive — 40-by-40 Pagination, Date Range, Oldest/Newest Sort, Scope & Category!
 app.get('/api/archive', async (req, res) => {
   const q = typeof req.query.q === 'string' ? req.query.q.trim() : '';
   const scope = typeof req.query.scope === 'string' ? req.query.scope.trim() : 'All Scopes';
   const category = typeof req.query.category === 'string' ? req.query.category.trim() : 'All';
+  const fromDate = typeof req.query.fromDate === 'string' ? req.query.fromDate.trim() : undefined;
+  const toDate = typeof req.query.toDate === 'string' ? req.query.toDate.trim() : undefined;
+  const sort: 'desc' | 'asc' = req.query.sort === 'asc' ? 'asc' : 'desc';
   const page = Math.max(1, Number(req.query.page || 1));
-  const pageSize = Math.min(40, Math.max(10, Number(req.query.pageSize || 24)));
-  const year = typeof req.query.year === 'string' ? req.query.year.trim() : '';
+  const pageSize = Math.min(50, Math.max(10, Number(req.query.pageSize || 40)));
 
-  const localHits = q ? store.searchDocuments(q, 200) : [];
-  const ecRes = await searchEcLiveArchive({ query: q, scope, category, page, pageSize });
+  const ecRes = await searchEcLiveArchive({
+    query: q,
+    scope,
+    category,
+    fromDate: fromDate || undefined,
+    toDate: toDate || undefined,
+    sort,
+    page,
+    pageSize,
+  });
+
   if (ecRes.items.length > 0) {
-    // Tag returned EC items cleanly with the selected category/scope if fetched via live category query
     const tagged = ecRes.items.map((item) => ({
       ...item,
       policyArea: category && category !== 'All' ? (category as any) : item.policyArea,
@@ -103,45 +115,70 @@ app.get('/api/archive', async (req, res) => {
     ecRes.items = tagged;
   }
 
-  // Merge local SQLite matches (Council/EP/ECB/ECHO) on page 1 with live paginated EC archive
-  const combined = page === 1 ? [...localHits, ...ecRes.items] : ecRes.items;
+  // On Page 1 (newest first), merge matching local non-Commission (Council/EP/ECB) bulletins cleanly
+  const fromMs = fromDate ? new Date(`${fromDate}T00:00:00Z`).getTime() : null;
+  const toMs = toDate ? new Date(`${toDate}T23:59:59Z`).getTime() : null;
+  const localHits =
+    page === 1 && sort === 'desc' && q
+      ? store
+          .searchDocuments(q, 40)
+          .filter((item) => {
+            if (item.institution === 'commission') return false; // EC already covered by live archive
+            if (category !== 'All' && item.policyArea !== category) return false;
+            const ts = new Date(item.publishedAt).getTime();
+            if (fromMs && ts < fromMs) return false;
+            if (toMs && ts > toMs) return false;
+            return true;
+          })
+      : [];
+
   const seen = new Set<string>();
-  let items = combined.filter((item) => {
+  const items = [...localHits, ...ecRes.items].filter((item) => {
     const key = item.title.toLowerCase().trim();
     if (seen.has(key)) return false;
     seen.add(key);
     return true;
   });
 
-  if (year && /^\d{4}$/.test(year)) {
-    const targetYear = Number(year);
-    items = items.filter((item) => new Date(item.publishedAt).getFullYear() === targetYear);
-  }
-
-  items.sort((a, b) => new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime());
+  items.sort((a, b) =>
+    sort === 'asc'
+      ? new Date(a.publishedAt).getTime() - new Date(b.publishedAt).getTime()
+      : new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime()
+  );
 
   res.json({
     query: q,
+    scope,
+    category,
+    fromDate: fromDate || null,
+    toDate: toDate || null,
+    sort,
     page,
     pageSize,
     archiveTotalRecords: getEcArchiveTotalRecords(),
     matchingTotal: Math.max(ecRes.totalMatching, items.length),
-    hasMore: ecRes.items.length >= Math.min(8, pageSize - 2),
-    items: items.slice(0, pageSize + (page === 1 ? 12 : 0)),
+    totalPages: ecRes.totalPages,
+    hasMore: ecRes.hasMore,
+    items,
   });
 });
 
-// On-Demand Deep Country Archive (e.g. clicking Türkiye fetches across all 131,706+ official EU records!)
+// On-Demand Deep Country Archive (40-by-40, supports date range & sort, synchronized with bottom wire!)
 app.get('/api/country/:iso3/archive', async (req, res) => {
   const iso3 = String(req.params.iso3 || '').toUpperCase().trim();
   const page = Math.max(1, Number(req.query.page || 1));
-  const pageSize = Math.min(30, Math.max(10, Number(req.query.pageSize || 20)));
+  const pageSize = Math.min(50, Math.max(10, Number(req.query.pageSize || 40)));
+  const fromDate = typeof req.query.fromDate === 'string' ? req.query.fromDate.trim() : undefined;
+  const toDate = typeof req.query.toDate === 'string' ? req.query.toDate.trim() : undefined;
+  const sort: 'desc' | 'asc' = req.query.sort === 'asc' ? 'asc' : 'desc';
   const meta = COUNTRY_BY_ISO3.get(iso3);
   const queryName = meta?.name || iso3;
 
-  const localHits = store.searchDocuments(queryName, 80);
   const ecRes = await searchEcLiveArchive({
     query: queryName,
+    fromDate: fromDate || undefined,
+    toDate: toDate || undefined,
+    sort,
     page,
     pageSize,
     forcedCountryIso3: meta ? iso3 : undefined,
@@ -151,24 +188,43 @@ app.get('/api/country/:iso3/archive', async (req, res) => {
     store.persistDocuments(ecRes.items);
   }
 
-  const combined = page === 1 ? [...localHits, ...ecRes.items] : ecRes.items;
+  const fromMs = fromDate ? new Date(`${fromDate}T00:00:00Z`).getTime() : null;
+  const toMs = toDate ? new Date(`${toDate}T23:59:59Z`).getTime() : null;
+  const localHits =
+    page === 1 && sort === 'desc'
+      ? store.searchDocuments(queryName, 30).filter((item) => {
+          if (item.institution === 'commission') return false;
+          const ts = new Date(item.publishedAt).getTime();
+          if (fromMs && ts < fromMs) return false;
+          if (toMs && ts > toMs) return false;
+          return true;
+        })
+      : [];
+
   const seen = new Set<string>();
-  const items = combined
+  const items = [...localHits, ...ecRes.items]
     .filter((item) => {
       const key = item.title.toLowerCase().trim();
       if (seen.has(key)) return false;
       seen.add(key);
       return true;
     })
-    .sort((a, b) => new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime());
+    .sort((a, b) =>
+      sort === 'asc'
+        ? new Date(a.publishedAt).getTime() - new Date(b.publishedAt).getTime()
+        : new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime()
+    );
 
   res.json({
     iso3,
     countryName: queryName,
     page,
+    pageSize,
+    sort,
     archiveTotalRecords: getEcArchiveTotalRecords(),
     matchingTotal: Math.max(ecRes.totalMatching, items.length),
-    hasMore: ecRes.items.length >= 8,
+    totalPages: ecRes.totalPages,
+    hasMore: ecRes.hasMore,
     items,
   });
 });

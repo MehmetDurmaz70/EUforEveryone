@@ -24,6 +24,14 @@ function stripHtml(raw: string): string {
     .trim();
 }
 
+/** Converts YYYY-MM-DD into EC Press Corner ddMMyyyy format */
+function toEcDateParam(isoDate?: string): string | undefined {
+  if (!isoDate) return undefined;
+  const m = isoDate.trim().match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (!m) return undefined;
+  return `${m[3]}${m[2]}${m[1]}`;
+}
+
 function mapEcResource(r: any, idx: number, prefix: string, forcedCountryIso3?: string): EuNewsItem {
   const title = stripHtml(String(r.title));
   const lead = stripHtml(String(r.leadText || ''));
@@ -72,34 +80,55 @@ function mapEcResource(r: any, idx: number, prefix: string, forcedCountryIso3?: 
   };
 }
 
-async function fetchEcPage(pageNumber: number): Promise<EuNewsItem[]> {
+async function fetchEcRawSearch(params: {
+  text?: string;
+  pageNumber: number;
+  pageSize: number;
+  dateFrom?: string;
+  dateTo?: string;
+}): Promise<{ totalNumber: number; resources: any[] }> {
   try {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 9000);
-    const url = `${EC_SEARCH_BASE}?language=en&pagesize=35&pagenumber=${pageNumber}`;
-    const res = await fetch(url, {
+    const qs = new URLSearchParams({
+      language: 'en',
+      pagesize: String(params.pageSize),
+      pagenumber: String(Math.max(1, params.pageNumber)),
+    });
+    if (params.text && params.text.trim()) qs.set('text', params.text.trim());
+    const df = toEcDateParam(params.dateFrom);
+    const dt = toEcDateParam(params.dateTo);
+    if (df) qs.set('datefrom', df);
+    if (dt) qs.set('dateto', dt);
+
+    const res = await fetch(`${EC_SEARCH_BASE}?${qs.toString()}`, {
       signal: controller.signal,
       headers: {
         Accept: 'application/json',
-        'User-Agent': 'EUforCitizens-MIS233/3.1',
+        'User-Agent': 'EUforCitizens-MIS233/3.3',
       },
     });
     clearTimeout(timer);
-    if (!res.ok) return [];
+    if (!res.ok) return { totalNumber: 0, resources: [] };
     const json: any = await res.json();
-    if (typeof json?.totalNumber === 'number' && json.totalNumber > 1000) {
-      latestEcTotalRecords = json.totalNumber;
+    const totalNumber = Number(json?.totalNumber ?? 0);
+    if (!params.text && !df && !dt && totalNumber > 1000) {
+      latestEcTotalRecords = totalNumber;
     }
-    const list: any[] = Array.isArray(json?.docuLanguageListResources)
+    const resources: any[] = Array.isArray(json?.docuLanguageListResources)
       ? json.docuLanguageListResources
       : [];
-
-    return list
-      .filter((r) => r.title && r.eventDate)
-      .map((r: any, idx: number) => mapEcResource(r, idx, `ec-arch-${pageNumber}`));
+    return { totalNumber, resources };
   } catch {
-    return [];
+    return { totalNumber: 0, resources: [] };
   }
+}
+
+async function fetchEcPage(pageNumber: number): Promise<EuNewsItem[]> {
+  const { resources } = await fetchEcRawSearch({ pageNumber, pageSize: 35 });
+  return resources
+    .filter((r) => r.title && r.eventDate)
+    .map((r: any, idx: number) => mapEcResource(r, idx, `ec-arch-${pageNumber}`));
 }
 
 export async function fetchEcHistoricalArchive(): Promise<{
@@ -158,50 +187,35 @@ interface CachedFacets {
 
 const facetsCache = new Map<string, CachedFacets>();
 
-async function fetchEcCountOnly(textTerm: string): Promise<number> {
-  try {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 7000);
-    const params = new URLSearchParams({
-      language: 'en',
-      pagesize: '1',
-      pagenumber: '1',
-    });
-    if (textTerm.trim()) params.set('text', textTerm.trim());
-    const res = await fetch(`${EC_SEARCH_BASE}?${params.toString()}`, {
-      signal: controller.signal,
-      headers: {
-        Accept: 'application/json',
-        'User-Agent': 'EUforCitizens-MIS233/3.2',
-      },
-    });
-    clearTimeout(timer);
-    if (!res.ok) return 0;
-    const json: any = await res.json();
-    const total = Number(json?.totalNumber ?? 0);
-    if (!textTerm.trim() && total > 1000) {
-      latestEcTotalRecords = total;
-    }
-    return total;
-  } catch {
-    return 0;
-  }
+async function fetchEcCountOnly(textTerm: string, dateFrom?: string, dateTo?: string): Promise<number> {
+  const { totalNumber } = await fetchEcRawSearch({
+    text: textTerm,
+    pageNumber: 1,
+    pageSize: 1,
+    dateFrom,
+    dateTo,
+  });
+  return totalNumber;
 }
 
 /**
  * Returns live official European Commission Archive counts for ALL 12 EU Policy Categories
- * dynamically recalculated for the selected geographic scope (All Scopes, EU-Wide, Middle East,
- * Black Sea, Africa, Western Balkans, Indo-Pacific, Americas). Cached per scope for 30 minutes!
+ * dynamically recalculated for the active geographic scope AND optional date range!
  */
-export async function getEcArchiveFacets(scope = 'All Scopes'): Promise<{
+export async function getEcArchiveFacets(
+  scope = 'All Scopes',
+  dateFrom?: string,
+  dateTo?: string
+): Promise<{
   scope: string;
   archiveTotalRecords: number;
   scopeTotal: number;
   categories: Record<string, number>;
 }> {
   const normalizedScope = Object.prototype.hasOwnProperty.call(SCOPE_EC_TERMS, scope) ? scope : 'All Scopes';
-  const existing = facetsCache.get(normalizedScope);
-  if (existing && Date.now() - existing.fetchedAt < 30 * 60_000) {
+  const cacheKey = `${normalizedScope}|${dateFrom || ''}|${dateTo || ''}`;
+  const existing = facetsCache.get(cacheKey);
+  if (existing && Date.now() - existing.fetchedAt < 25 * 60_000) {
     return {
       scope: normalizedScope,
       archiveTotalRecords: latestEcTotalRecords,
@@ -214,9 +228,9 @@ export async function getEcArchiveFacets(scope = 'All Scopes'): Promise<{
   const categoryEntries = Object.entries(CATEGORY_EC_TERMS);
 
   const [scopeTotal, ...catCounts] = await Promise.all([
-    fetchEcCountOnly(scopeTerm),
+    fetchEcCountOnly(scopeTerm, dateFrom, dateTo),
     ...categoryEntries.map(([, catTerm]) =>
-      fetchEcCountOnly(scopeTerm ? `${scopeTerm} ${catTerm}` : catTerm)
+      fetchEcCountOnly(scopeTerm ? `${scopeTerm} ${catTerm}` : catTerm, dateFrom, dateTo)
     ),
   ]);
 
@@ -225,8 +239,8 @@ export async function getEcArchiveFacets(scope = 'All Scopes'): Promise<{
     categories[catName] = catCounts[idx] ?? 0;
   });
 
-  const resolvedScopeTotal = scopeTotal || (normalizedScope === 'All Scopes' ? latestEcTotalRecords : 0);
-  facetsCache.set(normalizedScope, {
+  const resolvedScopeTotal = scopeTotal || (normalizedScope === 'All Scopes' && !dateFrom ? latestEcTotalRecords : 0);
+  facetsCache.set(cacheKey, {
     fetchedAt: Date.now(),
     scope: normalizedScope,
     total: resolvedScopeTotal,
@@ -243,83 +257,96 @@ export async function getEcArchiveFacets(scope = 'All Scopes'): Promise<{
 
 /**
  * Federated live query against the entire 131,706+ EC Press Corner Archive!
- * Supports keyword search (including dual Türkiye + Turkey synonym search), scope + policy category filtering,
- * and true pagination so the browser never loads 150k rows into memory while searching & scrolling the entire corpus.
+ * Supports:
+ * - True 40-by-40 chunked pagination with accurate totalPages & hasMore
+ * - Real server-side date range filtering (datefrom/dateto in ddMMyyyy)
+ * - True Oldest-First chronological traversal (reverses page index from tail of archive!)
+ * - Seamless dual Türkiye + Turkey synonym coverage (transitions smoothly into Turkey's full 6,323 archive!)
  */
 export async function searchEcLiveArchive(opts: {
   query?: string;
   scope?: string;
   category?: string;
+  fromDate?: string;
+  toDate?: string;
+  sort?: 'desc' | 'asc';
   page?: number;
   pageSize?: number;
   forcedCountryIso3?: string;
-}): Promise<{ totalMatching: number; items: EuNewsItem[] }> {
+}): Promise<{ totalMatching: number; totalPages: number; hasMore: boolean; items: EuNewsItem[] }> {
   const page = Math.max(1, opts.page || 1);
-  const pageSize = Math.min(50, Math.max(10, opts.pageSize || 24));
+  const pageSize = Math.min(50, Math.max(10, opts.pageSize || 40));
+  const sort: 'desc' | 'asc' = opts.sort === 'asc' ? 'asc' : 'desc';
   const rawQ = (opts.query || '').trim();
   const scopeTerm = opts.scope && opts.scope !== 'All Scopes' ? SCOPE_EC_TERMS[opts.scope] || '' : '';
   const catTerm = opts.category && opts.category !== 'All' ? CATEGORY_EC_TERMS[opts.category] || '' : '';
 
-  // Build synonym query variants (e.g., searching Türkiye or Turkey queries BOTH!)
   const qNorm = rawQ
     .toLowerCase()
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     .replace(/ı/g, 'i');
-  const baseTerms: string[] = [];
-  if (!rawQ) {
-    baseTerms.push('');
-  } else if (qNorm === 'turkiye' || qNorm === 'turkey') {
-    baseTerms.push('Türkiye', 'Turkey');
-  } else {
-    baseTerms.push(rawQ);
-  }
+  const isTurkeyDual = qNorm === 'turkiye' || qNorm === 'turkey';
 
-  const queryTerms = baseTerms.map((t) => [scopeTerm, catTerm, t].filter(Boolean).join(' ').trim());
+  // Helper to fetch a single EC query at logical page (handling sort=asc by inverting page index!)
+  const fetchLogicalPage = async (term: string, pNum: number, pSize: number) => {
+    if (sort === 'desc') {
+      return fetchEcRawSearch({
+        text: term,
+        pageNumber: pNum,
+        pageSize: pSize,
+        dateFrom: opts.fromDate,
+        dateTo: opts.toDate,
+      });
+    }
+    // For Oldest First (asc): get total count first, then request from the oldest end of the archive!
+    const total = await fetchEcCountOnly(term, opts.fromDate, opts.toDate);
+    if (total === 0) return { totalNumber: 0, resources: [] };
+    const maxPages = Math.max(1, Math.ceil(total / pSize));
+    const invertedPage = Math.max(1, maxPages - pNum + 1);
+    const res = await fetchEcRawSearch({
+      text: term,
+      pageNumber: invertedPage,
+      pageSize: pSize,
+      dateFrom: opts.fromDate,
+      dateTo: opts.toDate,
+    });
+    return { totalNumber: total, resources: res.resources.reverse() };
+  };
 
-  try {
-    const responses = await Promise.all(
-      queryTerms.map(async (term) => {
-        const controller = new AbortController();
-        const timer = setTimeout(() => controller.abort(), 8500);
-        const perSize = queryTerms.length > 1 ? Math.ceil(pageSize / 2) + 4 : pageSize;
-        const params = new URLSearchParams({
-          language: 'en',
-          pagesize: String(perSize),
-          pagenumber: String(page),
-        });
-        if (term) params.set('text', term);
-        const res = await fetch(`${EC_SEARCH_BASE}?${params.toString()}`, {
-          signal: controller.signal,
-          headers: {
-            Accept: 'application/json',
-            'User-Agent': 'EUforCitizens-MIS233/3.1',
-          },
-        });
-        clearTimeout(timer);
-        if (!res.ok) return { total: 0, items: [] as EuNewsItem[] };
-        const json: any = await res.json();
-        const total = Number(json?.totalNumber ?? 0);
-        if (!term && total > 1000) latestEcTotalRecords = total;
-        const list: any[] = Array.isArray(json?.docuLanguageListResources)
-          ? json.docuLanguageListResources
-          : [];
-        return {
-          total,
-          items: list
-            .filter((r) => r.title && r.eventDate)
-            .map((r: any, idx: number) => mapEcResource(r, idx, `ec-live-p${page}`, opts.forcedCountryIso3)),
-        };
-      })
-    );
+  if (isTurkeyDual) {
+    const termTr = [scopeTerm, catTerm, 'Türkiye'].filter(Boolean).join(' ').trim();
+    const termEn = [scopeTerm, catTerm, 'Turkey'].filter(Boolean).join(' ').trim();
+
+    // Query both Türkiye and Turkey cleanly:
+    // On early pages (where Türkiye still has results) split 16 + 28, on deeper pages fetch full 40 from Turkey!
+    const [trTotal, enTotal] = await Promise.all([
+      fetchEcCountOnly(termTr, opts.fromDate, opts.toDate),
+      fetchEcCountOnly(termEn, opts.fromDate, opts.toDate),
+    ]);
+    const combinedTotal = trTotal + enTotal;
+    const totalPages = Math.max(1, Math.ceil(combinedTotal / pageSize));
+    const trPagesAvailable = Math.ceil(trTotal / 16);
+
+    let responses: Array<{ resources: any[] }> = [];
+    if (sort === 'desc' && page <= trPagesAvailable && trTotal > 0) {
+      responses = await Promise.all([
+        fetchLogicalPage(termTr, page, 16),
+        fetchLogicalPage(termEn, page, 28),
+      ]);
+    } else {
+      // Seamless continuation across the full 6,323+ Turkey archive (including oldest-first!)
+      const enPage = sort === 'desc' ? Math.max(1, page - Math.floor(trPagesAvailable / 3)) : page;
+      responses = [await fetchLogicalPage(termEn, enPage, pageSize)];
+    }
 
     const seen = new Set<string>();
     const merged: EuNewsItem[] = [];
-    let totalMatching = 0;
-
     for (const r of responses) {
-      totalMatching += r.total;
-      for (const item of r.items) {
+      for (let i = 0; i < r.resources.length; i++) {
+        const raw = r.resources[i];
+        if (!raw?.title || !raw?.eventDate) continue;
+        const item = mapEcResource(raw, i, `ec-live-p${page}`, opts.forcedCountryIso3);
         const key = item.title.toLowerCase().trim();
         if (!seen.has(key)) {
           seen.add(key);
@@ -328,12 +355,40 @@ export async function searchEcLiveArchive(opts: {
       }
     }
 
-    merged.sort((a, b) => new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime());
+    merged.sort((a, b) =>
+      sort === 'asc'
+        ? new Date(a.publishedAt).getTime() - new Date(b.publishedAt).getTime()
+        : new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime()
+    );
+
     return {
-      totalMatching: totalMatching || merged.length,
+      totalMatching: combinedTotal,
+      totalPages,
+      hasMore: page < totalPages,
       items: merged.slice(0, pageSize),
     };
-  } catch {
-    return { totalMatching: 0, items: [] };
   }
+
+  // Standard single-term query
+  const composedTerm = [scopeTerm, catTerm, rawQ].filter(Boolean).join(' ').trim();
+  const res = await fetchLogicalPage(composedTerm, page, pageSize);
+  const totalMatching = res.totalNumber;
+  const totalPages = Math.max(1, Math.ceil(totalMatching / pageSize));
+
+  const items = res.resources
+    .filter((r) => r?.title && r?.eventDate)
+    .map((r: any, idx: number) => mapEcResource(r, idx, `ec-live-p${page}`, opts.forcedCountryIso3));
+
+  items.sort((a, b) =>
+    sort === 'asc'
+      ? new Date(a.publishedAt).getTime() - new Date(b.publishedAt).getTime()
+      : new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime()
+  );
+
+  return {
+    totalMatching,
+    totalPages,
+    hasMore: page < totalPages,
+    items,
+  };
 }

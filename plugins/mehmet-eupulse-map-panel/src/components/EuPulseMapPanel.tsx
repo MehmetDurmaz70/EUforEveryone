@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { PanelProps } from '@grafana/data';
 import { COUNTRY_META_LIST, INSTITUTION_LABELS } from '../data/countryLookup';
 import { DW_COLORS, DW_FONT } from '../theme/dwTokens';
@@ -91,7 +91,54 @@ export const EuPulseMapPanel: React.FC<Props> = ({ options, data, width, height 
   const [summarizerMode, setSummarizerMode] = useState<'textrank' | 'tfidf'>(
     options.summarizerMode || 'textrank'
   );
+  const [sortOrder, setSortOrder] = useState<'desc' | 'asc'>('desc');
+  const [knownArchiveTotals, setKnownArchiveTotals] = useState<Record<string, number>>({});
   const [refreshing, setRefreshing] = useState(false);
+
+  // Cross-panel synchronization helper (Map <-> Bottom DW News Archive)
+  const broadcastSync = (detail: Record<string, unknown>) => {
+    try {
+      window.dispatchEvent(new CustomEvent('euforcitizens:sync', { detail: { source: 'map', ...detail } }));
+    } catch {}
+  };
+
+  const selectCountrySynced = (iso3: string, name: string) => {
+    setSelection({ kind: 'country', iso3, name });
+    broadcastSync({ kind: 'country', iso3, countryName: name });
+  };
+
+  const selectScopeSynced = (label: string, scopeType: 'eu-wide' | 'region', canonicalScope: string) => {
+    setSelection({ kind: 'scope', label, scopeType });
+    broadcastSync({ kind: 'scope', scope: canonicalScope });
+  };
+
+  const handleSortOrderChange = (nextSort: 'desc' | 'asc') => {
+    setSortOrder(nextSort);
+    broadcastSync({ kind: 'sort', sort: nextSort });
+  };
+
+  useEffect(() => {
+    const onSync = (ev: Event) => {
+      const detail = (ev as CustomEvent)?.detail;
+      if (!detail || detail.source === 'map') return;
+      if (detail.kind === 'sort' && (detail.sort === 'asc' || detail.sort === 'desc')) {
+        setSortOrder(detail.sort);
+      } else if (detail.kind === 'scope' && typeof detail.scope === 'string') {
+        if (detail.scope === 'All Scopes') {
+          setSelection((prev) => (prev?.kind === 'scope' ? null : prev));
+        } else {
+          const isEuWide = detail.scope === 'EU-Wide';
+          setSelection({
+            kind: 'scope',
+            label: isEuWide ? 'EU-Wide (All 27)' : detail.scope,
+            scopeType: isEuWide ? 'eu-wide' : 'region',
+          });
+        }
+      }
+    };
+    window.addEventListener('euforcitizens:sync', onSync);
+    return () => window.removeEventListener('euforcitizens:sync', onSync);
+  }, []);
 
   const primaryFrame = data.series?.[0];
   const customMeta: any = primaryFrame?.meta?.custom || {};
@@ -381,13 +428,15 @@ export const EuPulseMapPanel: React.FC<Props> = ({ options, data, width, height 
               selectedCountryIso3={selection?.kind === 'country' ? selection.iso3 : undefined}
               selectedInstitutionId={selection?.kind === 'institution' ? selection.id : undefined}
               showPulseRings={options.showPulseRings ?? true}
-              onSelectCountry={(iso3, name) => setSelection({ kind: 'country', iso3, name })}
+              knownArchiveTotals={knownArchiveTotals}
+              rightDrawerOpen={Boolean(selection)}
+              onSelectCountry={selectCountrySynced}
               onSelectInstitution={(id) => setSelection({ kind: 'institution', id })}
               onCameraPresetChange={setCameraPreset}
             />
           </div>
 
-          {/* Top Geographic Scope Bar (EU-Wide + Regional Scopes — separate from single countries!) */}
+          {/* Top Geographic Scope Bar (EU-Wide + Regional Scopes — synced with Bottom Archive!) */}
           <div
             style={{
               position: 'absolute',
@@ -412,13 +461,13 @@ export const EuPulseMapPanel: React.FC<Props> = ({ options, data, width, height 
             </span>
             {(
               [
-                { label: 'EU-Wide (All 27)', scopeType: 'eu-wide' as const },
-                { label: 'Middle East', scopeType: 'region' as const },
-                { label: 'Black Sea', scopeType: 'region' as const },
-                { label: 'Africa', scopeType: 'region' as const },
-                { label: 'Western Balkans', scopeType: 'region' as const },
-                { label: 'Indo-Pacific', scopeType: 'region' as const },
-                { label: 'Americas', scopeType: 'region' as const },
+                { label: 'EU-Wide (All 27)', canonical: 'EU-Wide', scopeType: 'eu-wide' as const },
+                { label: 'Middle East', canonical: 'Middle East', scopeType: 'region' as const },
+                { label: 'Black Sea', canonical: 'Black Sea', scopeType: 'region' as const },
+                { label: 'Africa', canonical: 'Africa', scopeType: 'region' as const },
+                { label: 'Western Balkans', canonical: 'Western Balkans', scopeType: 'region' as const },
+                { label: 'Indo-Pacific', canonical: 'Indo-Pacific', scopeType: 'region' as const },
+                { label: 'Americas', canonical: 'Americas', scopeType: 'region' as const },
               ]
             ).map((sc) => {
               const active = selection?.kind === 'scope' && selection.label === sc.label;
@@ -426,7 +475,7 @@ export const EuPulseMapPanel: React.FC<Props> = ({ options, data, width, height 
                 <button
                   key={sc.label}
                   type="button"
-                  onClick={() => setSelection({ kind: 'scope', label: sc.label, scopeType: sc.scopeType })}
+                  onClick={() => selectScopeSynced(sc.label, sc.scopeType, sc.canonical)}
                   style={{
                     padding: '3px 8px',
                     fontSize: 11,
@@ -493,7 +542,7 @@ export const EuPulseMapPanel: React.FC<Props> = ({ options, data, width, height 
             procedures={procedures}
             open={leftLawsOpen}
             onToggle={() => setLeftLawsOpen((o) => !o)}
-            onSelectCountry={(iso3, name) => setSelection({ kind: 'country', iso3, name })}
+            onSelectCountry={selectCountrySynced}
             onOpenFullLawsTab={(procedureId) => {
               setSelectedLawId(procedureId);
               setActiveTab('laws');
@@ -510,13 +559,21 @@ export const EuPulseMapPanel: React.FC<Props> = ({ options, data, width, height 
             procedures={procedures}
             apiUrl={apiUrl}
             summarizerMode={summarizerMode}
+            sortOrder={sortOrder}
+            onSortOrderChange={handleSortOrderChange}
+            onCountryTotalResolved={(iso3, total) =>
+              setKnownArchiveTotals((prev) => (prev[iso3] === total ? prev : { ...prev, [iso3]: total }))
+            }
             onSummarizerModeChange={setSummarizerMode}
-            onSelectCountry={(iso3, name) => setSelection({ kind: 'country', iso3, name })}
+            onSelectCountry={selectCountrySynced}
             onSelectProcedure={(procedureId) => {
               setSelectedLawId(procedureId);
               setActiveTab('laws');
             }}
-            onClose={() => setSelection(null)}
+            onClose={() => {
+              setSelection(null);
+              broadcastSync({ kind: 'clear' });
+            }}
           />
 
           {sourceError && (
