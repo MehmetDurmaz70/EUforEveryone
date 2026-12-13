@@ -7,9 +7,9 @@
 
 ## Story & Motivation
 
-I am genuinely proud of **EUforEveryone**. This project brings together two academic experiences that shaped how I think about institutions and software: the **European Economics and Politics** course I took during the **2026 Utrecht University Summer School**, and **MIS 233 Advanced Web Development** at **Boğaziçi University**.
+I am genuinely proud of **EUforEveryone**. This project combines the **European Economics and Politics** course I took during the **2026 Utrecht University Summer School** with **MIS 233 Advanced Web Development** at **Boğaziçi University**.
 
-Studying the European Union in Utrecht showed me how difficult it is for everyday citizens—both inside and outside Europe—to follow what the EU actually does. Decisions are spread across four separate institutions in Brussels, Strasbourg, and Frankfurt, buried in technical press portals, committee codes, and thousands of legislative votes. I built **EUforEveryone** so that anyone anywhere in the world can open a single interactive Grafana workspace and immediately explore EU actions by country, region, parliamentary term, political group, law, and individual MEP.
+Studying the European Union in Utrecht made one thing clear to me: the EU is not a single institution, but a complex ecosystem where multiple separate bodies, councils, committees, and hundreds of officials and elected representatives work together across different cities. For an ordinary person, understanding how these pieces connect—and keeping up with current developments—is surprisingly hard because official data is scattered across many disconnected websites. I built **EUforEveryone** as a practical solution to bring those live official EU sources together into one clear, interactive Grafana workspace accessible to anyone.
 
 ---
 
