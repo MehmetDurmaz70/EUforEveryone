@@ -385,7 +385,7 @@ export const EuPulseMapPanel: React.FC<Props> = ({ options, data, width, height,
     return results.slice(0, 6);
   }, [searchQuery, institutions, procedures]);
 
-  const devLabel = options.developerName || 'Developed by Mehmet Durmaz — MIS 233';
+  const devLabel = options.developerName || 'Developed by Mehmet Durmaz — Boğaziçi University · MIS 233';
 
   return (
     <div

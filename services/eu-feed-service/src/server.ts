@@ -484,20 +484,18 @@ app.get('/api/laws/archive', async (req, res) => {
 
   const htv = await searchHowTheyVoteArchive({ query: q, page, pageSize, sort, term });
 
-  // Merge landmark curated OLP bills (AI Act, CBAM, EDIP, Digital Euro...) on Page 1 when matching query
+  // Merge landmark curated OLP bills when searching (never artificially pin older 2024/2025 bills above newest 2026 votes!)
   const qLow = q.toLowerCase();
-  const landmarkMatches =
-    page === 1
-      ? FALLBACK_PROCEDURES.filter((p) => {
-          if (!qLow) return true;
-          return `${p.title} ${p.shortTitle} ${p.reference} ${p.policyArea} ${p.summary}`
-            .toLowerCase()
-            .includes(qLow);
-        })
-      : [];
+  const landmarkMatches = qLow
+    ? FALLBACK_PROCEDURES.filter((p) =>
+        `${p.title} ${p.shortTitle} ${p.reference} ${p.policyArea} ${p.summary}`
+          .toLowerCase()
+          .includes(qLow)
+      )
+    : [];
 
   const seen = new Set<string>();
-  let items = [...landmarkMatches, ...htv.items].filter((p) => {
+  let items = [...htv.items, ...landmarkMatches].filter((p) => {
     const k = `${p.reference.toUpperCase()}-${p.shortTitle.slice(0, 24).toLowerCase()}`;
     if (seen.has(k)) return false;
     seen.add(k);
@@ -510,11 +508,10 @@ app.get('/api/laws/archive', async (req, res) => {
     items = items.filter((p) => p.currentStage !== 'adopted' && p.progressPercent !== 100);
   }
 
-  items.sort((a, b) =>
-    sort === 'asc'
-      ? new Date(a.introducedDate || a.lastUpdated).getTime() - new Date(b.introducedDate || b.lastUpdated).getTime()
-      : new Date(b.lastUpdated || b.introducedDate).getTime() - new Date(a.lastUpdated || a.introducedDate).getTime()
-  );
+  const lawDateMs = (p: any) =>
+    new Date(p.voteResult?.date || p.lastUpdated || p.introducedDate || 0).getTime();
+
+  items.sort((a, b) => (sort === 'asc' ? lawDateMs(a) - lawDateMs(b) : lawDateMs(b) - lawDateMs(a)));
 
   res.json({
     query: q,

@@ -5,7 +5,7 @@
   "tags": ["eu", "euforeveryone", "mis233", "mehmet-durmaz", "websocket"],
   "timezone": "browser",
   "schemaVersion": 39,
-  "version": 7,
+  "version": 8,
   "refresh": "1m",
   "editable": true,
   "style": "light",
@@ -37,7 +37,7 @@
         }
       ],
       "options": {
-        "developerName": "Developed by Mehmet Durmaz — MIS 233 (Boğaziçi Univ. × Utrecht Univ.)",
+        "developerName": "Developed by Mehmet Durmaz — Boğaziçi University · MIS 233",
         "defaultView": "world",
         "summarizerMode": "textrank",
         "showPulseRings": true,

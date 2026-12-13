@@ -629,7 +629,7 @@ export async function fetchLiveEpProcedures(): Promise<{
           { key: 'ep_committee', label: 'Committee', institution: 'parliament', status: isAdopted ? 'completed' : 'current', note: leadCommittee },
           { key: 'adopted', label: 'Adopted Law', institution: 'joint', status: isAdopted ? 'completed' : 'upcoming', note: isAdopted ? 'Concluded.' : 'In progress.' },
         ],
-        officialUrl: `https://oeil.secure.europarl.europa.eu/oeil/popups/ficheprocedure.do?reference=${encodeURIComponent(ref)}`,
+        officialUrl: `https://oeil.europarl.europa.eu/oeil/en/procedure-file?reference=${encodeURIComponent(ref)}`,
       });
     }
 
