@@ -353,15 +353,16 @@ export const TimelinePanel: React.FC<PanelProps<TimelinePanelOptions>> = ({
           type="text"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          placeholder="Search headlines & full text (e.g. Türkiye, AI, Sudan)..."
+          placeholder="Search 131,706+ EU records (e.g. Türkiye, AI, Sudan)..."
           style={{
-            width: 270,
-            padding: '5px 10px',
-            borderRadius: 3,
-            border: '1px solid rgba(255,255,255,0.35)',
-            background: 'rgba(255,255,255,0.12)',
-            color: '#FFFFFF',
-            fontSize: 11.5,
+            width: 300,
+            padding: '6px 11px',
+            borderRadius: 4,
+            border: '1px solid #CBD5E1',
+            background: '#FFFFFF',
+            color: '#0F172A',
+            fontSize: 12,
+            fontWeight: 500,
             outline: 'none',
           }}
         />
@@ -382,6 +383,15 @@ export const TimelinePanel: React.FC<PanelProps<TimelinePanelOptions>> = ({
           {CATEGORIES.map((cat) => {
             const count = categoryCounts.get(cat) ?? 0;
             const active = category === cat;
+            const displayCount =
+              cat === 'All' &&
+              scope === 'All Scopes' &&
+              (yearScope === 'Grafana Range' || yearScope === 'All (2021–2026)') &&
+              search.trim().length < 2
+                ? `${archiveTotalRecords.toLocaleString()}+`
+                : cat === 'All' && search.trim().length >= 2 && archiveMatchingTotal > 0
+                ? archiveMatchingTotal.toLocaleString()
+                : count.toLocaleString();
             return (
               <button
                 key={cat}
@@ -398,7 +408,7 @@ export const TimelinePanel: React.FC<PanelProps<TimelinePanelOptions>> = ({
                   color: active ? '#FFFFFF' : count === 0 ? '#94A3B8' : '#334155',
                 }}
               >
-                {cat} ({count})
+                {cat} ({displayCount})
               </button>
             );
           })}
