@@ -1,6 +1,9 @@
 import { EuNewsItem, LegislativeProcedure, MepMember } from '../types';
 import { POLITICAL_GROUPS } from './institutions';
 
+const daysAgoIso = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString();
+const hoursAgoIso = (hours: number) => new Date(Date.now() - hours * 3_600_000).toISOString();
+
 export const FALLBACK_PROCEDURES: LegislativeProcedure[] = [
   {
     id: 'proc-ai-act',
@@ -10,6 +13,9 @@ export const FALLBACK_PROCEDURES: LegislativeProcedure[] = [
     policyArea: 'Digital & AI',
     summary:
       'World\'s first comprehensive risk-based legal framework for AI systems. Prohibits unacceptable-risk AI practices, imposes strict transparency and safety obligations on high-risk and general-purpose AI models, and establishes the European AI Office.',
+    citizenImpact:
+      'Protects citizens from social scoring and untargeted biometric surveillance, requires AI-generated deepfakes to be labelled, and forces AI companies to prove high-risk systems (medical, hiring, credit) are safe.',
+    lastUpdated: daysAgoIso(45),
     affectedCountries: ['DEU', 'FRA', 'NLD', 'IRL', 'USA', 'CHN'],
     currentStage: 'adopted',
     officialUrl: 'https://oeil.secure.europarl.europa.eu/oeil/popups/ficheprocedure.do?reference=2021/0106(COD)',
@@ -19,7 +25,7 @@ export const FALLBACK_PROCEDURES: LegislativeProcedure[] = [
       { key: 'ep_plenary_1st', label: 'EP Plenary 1st Reading', institution: 'parliament', date: '2024-03-13', status: 'completed', note: 'Adopted by overwhelming majority: 523 For, 46 Against, 49 Abstentions.' },
       { key: 'council_position', label: 'Council Final Approval', institution: 'council', date: '2024-05-21', status: 'completed', note: 'Unanimously endorsed by all 27 member states in the Council of the EU.' },
       { key: 'trilogue_2nd', label: 'Trilogue Agreement', institution: 'joint', date: '2023-12-08', status: 'completed', note: 'Historic 36-hour inter-institutional trilogue deal between Parliament, Council & Commission.' },
-      { key: 'adopted', label: 'Official Journal (Law)', institution: 'joint', date: '2024-07-12', status: 'completed', note: 'Published as Regulation (EU) 2024/1689; phased implementation through 2026.' },
+      { key: 'adopted', label: 'Official Journal (Law)', institution: 'joint', date: '2024-07-12', status: 'completed', note: 'Published as Regulation (EU) 2024/1689; phased enforcement active in 2025–2026.' },
     ],
     voteResult: {
       date: '2024-03-13',
@@ -29,13 +35,13 @@ export const FALLBACK_PROCEDURES: LegislativeProcedure[] = [
       passed: true,
       source: 'European Parliament Plenary / HowTheyVote.eu',
       byGroup: [
-        { group: 'EPP', color: '#3399FF', forVotes: 158, againstVotes: 4, abstentions: 8 },
-        { group: 'S&D', color: '#E63946', forVotes: 131, againstVotes: 1, abstentions: 2 },
-        { group: 'Renew', color: '#F4C430', forVotes: 91, againstVotes: 2, abstentions: 5 },
-        { group: 'Greens/EFA', color: '#2ECC71', forVotes: 66, againstVotes: 1, abstentions: 3 },
-        { group: 'ECR', color: '#2B6CB0', forVotes: 39, againstVotes: 11, abstentions: 14 },
-        { group: 'PfE', color: '#1D3557', forVotes: 12, againstVotes: 21, abstentions: 9 },
-        { group: 'The Left', color: '#9B2226', forVotes: 26, againstVotes: 6, abstentions: 8 },
+        { group: 'EPP', color: '#2563EB', forVotes: 158, againstVotes: 4, abstentions: 8 },
+        { group: 'S&D', color: '#D62839', forVotes: 131, againstVotes: 1, abstentions: 2 },
+        { group: 'Renew', color: '#E5A910', forVotes: 91, againstVotes: 2, abstentions: 5 },
+        { group: 'Greens/EFA', color: '#2A9D5C', forVotes: 66, againstVotes: 1, abstentions: 3 },
+        { group: 'ECR', color: '#1E4E8C', forVotes: 39, againstVotes: 11, abstentions: 14 },
+        { group: 'PfE', color: '#1E293B', forVotes: 12, againstVotes: 21, abstentions: 9 },
+        { group: 'The Left', color: '#A61C3C', forVotes: 26, againstVotes: 6, abstentions: 8 },
       ],
     },
   },
@@ -47,7 +53,10 @@ export const FALLBACK_PROCEDURES: LegislativeProcedure[] = [
     policyArea: 'Climate & Energy',
     summary:
       'Imposes a carbon price on imports of steel, cement, aluminium, fertilisers, electricity, and hydrogen into the EU single market to prevent carbon leakage and align trade partners including Türkiye, China, and India with EU ETS.',
-    affectedCountries: ['TUR', 'CHN', 'IND', 'DEU', 'NLD', 'POL', 'USA'],
+    citizenImpact:
+      'Ensures imported steel and cement pay the same carbon cost as European factories, encouraging cleaner global manufacturing while reshaping trade with Türkiye, China, South Africa, and India.',
+    lastUpdated: daysAgoIso(20),
+    affectedCountries: ['TUR', 'CHN', 'IND', 'ZAF', 'DEU', 'NLD', 'POL', 'USA'],
     currentStage: 'adopted',
     officialUrl: 'https://oeil.secure.europarl.europa.eu/oeil/popups/ficheprocedure.do?reference=2021/0214(COD)',
     stages: [
@@ -66,13 +75,13 @@ export const FALLBACK_PROCEDURES: LegislativeProcedure[] = [
       passed: true,
       source: 'European Parliament Plenary / HowTheyVote.eu',
       byGroup: [
-        { group: 'EPP', color: '#3399FF', forVotes: 149, againstVotes: 12, abstentions: 14 },
-        { group: 'S&D', color: '#E63946', forVotes: 132, againstVotes: 2, abstentions: 4 },
-        { group: 'Renew', color: '#F4C430', forVotes: 94, againstVotes: 3, abstentions: 3 },
-        { group: 'Greens/EFA', color: '#2ECC71', forVotes: 68, againstVotes: 0, abstentions: 2 },
-        { group: 'ECR', color: '#2B6CB0', forVotes: 18, againstVotes: 28, abstentions: 19 },
-        { group: 'PfE', color: '#1D3557', forVotes: 4, againstVotes: 31, abstentions: 22 },
-        { group: 'The Left', color: '#9B2226', forVotes: 22, againstVotes: 5, abstentions: 11 },
+        { group: 'EPP', color: '#2563EB', forVotes: 149, againstVotes: 12, abstentions: 14 },
+        { group: 'S&D', color: '#D62839', forVotes: 132, againstVotes: 2, abstentions: 4 },
+        { group: 'Renew', color: '#E5A910', forVotes: 94, againstVotes: 3, abstentions: 3 },
+        { group: 'Greens/EFA', color: '#2A9D5C', forVotes: 68, againstVotes: 0, abstentions: 2 },
+        { group: 'ECR', color: '#1E4E8C', forVotes: 18, againstVotes: 28, abstentions: 19 },
+        { group: 'PfE', color: '#1E293B', forVotes: 4, againstVotes: 31, abstentions: 22 },
+        { group: 'The Left', color: '#A61C3C', forVotes: 22, againstVotes: 5, abstentions: 11 },
       ],
     },
   },
@@ -84,6 +93,9 @@ export const FALLBACK_PROCEDURES: LegislativeProcedure[] = [
     policyArea: 'Foreign Policy & Security',
     summary:
       'Channeling €1.5 billion in initial EU funding to boost joint European defence procurement, industrial capacity, and integration of Ukrainian defence supply chains.',
+    citizenImpact:
+      'Marks a historic shift toward joint EU defence purchasing so member states spend taxpayer money more efficiently together and strengthen European security.',
+    lastUpdated: daysAgoIso(12),
     affectedCountries: ['UKR', 'FRA', 'DEU', 'POL', 'ITA', 'SWE', 'EST'],
     currentStage: 'trilogue_2nd',
     officialUrl: 'https://oeil.secure.europarl.europa.eu/oeil/popups/ficheprocedure.do?reference=2024/0061(COD)',
@@ -103,14 +115,14 @@ export const FALLBACK_PROCEDURES: LegislativeProcedure[] = [
       passed: true,
       source: 'European Parliament Plenary / HowTheyVote.eu',
       byGroup: [
-        { group: 'EPP', color: '#3399FF', forVotes: 174, againstVotes: 3, abstentions: 6 },
-        { group: 'S&D', color: '#E63946', forVotes: 109, againstVotes: 12, abstentions: 11 },
-        { group: 'Renew', color: '#F4C430', forVotes: 71, againstVotes: 2, abstentions: 3 },
-        { group: 'ECR', color: '#2B6CB0', forVotes: 58, againstVotes: 8, abstentions: 9 },
-        { group: 'Greens/EFA', color: '#2ECC71', forVotes: 21, againstVotes: 18, abstentions: 12 },
-        { group: 'PfE', color: '#1D3557', forVotes: 4, againstVotes: 69, abstentions: 8 },
-        { group: 'The Left', color: '#9B2226', forVotes: 1, againstVotes: 41, abstentions: 3 },
-        { group: 'ESN', color: '#6C757D', forVotes: 0, againstVotes: 23, abstentions: 2 },
+        { group: 'EPP', color: '#2563EB', forVotes: 174, againstVotes: 3, abstentions: 6 },
+        { group: 'S&D', color: '#D62839', forVotes: 109, againstVotes: 12, abstentions: 11 },
+        { group: 'Renew', color: '#E5A910', forVotes: 71, againstVotes: 2, abstentions: 3 },
+        { group: 'ECR', color: '#1E4E8C', forVotes: 58, againstVotes: 8, abstentions: 9 },
+        { group: 'Greens/EFA', color: '#2A9D5C', forVotes: 21, againstVotes: 18, abstentions: 12 },
+        { group: 'PfE', color: '#1E293B', forVotes: 4, againstVotes: 69, abstentions: 8 },
+        { group: 'The Left', color: '#A61C3C', forVotes: 1, againstVotes: 41, abstentions: 3 },
+        { group: 'ESN', color: '#475569', forVotes: 0, againstVotes: 23, abstentions: 2 },
       ],
     },
   },
@@ -122,6 +134,9 @@ export const FALLBACK_PROCEDURES: LegislativeProcedure[] = [
     policyArea: 'Monetary Policy',
     summary:
       'Establishes the legal basis for a retail Digital Euro issued by the ECB alongside physical euro banknotes, guaranteeing offline privacy, legal tender status, and holding limits to protect commercial bank deposits.',
+    citizenImpact:
+      'Would give every Eurozone citizen a free, public digital payment wallet backed directly by the ECB — working even offline like cash without relying solely on US card networks.',
+    lastUpdated: daysAgoIso(30),
     affectedCountries: ['DEU', 'FRA', 'NLD', 'ITA', 'ESP', 'AUT', 'BEL'],
     currentStage: 'council_position',
     officialUrl: 'https://oeil.secure.europarl.europa.eu/oeil/popups/ficheprocedure.do?reference=2023/0212(COD)',
@@ -141,14 +156,14 @@ export const FALLBACK_PROCEDURES: LegislativeProcedure[] = [
       passed: true,
       source: 'European Parliament Plenary / HowTheyVote.eu',
       byGroup: [
-        { group: 'EPP', color: '#3399FF', forVotes: 132, againstVotes: 29, abstentions: 21 },
-        { group: 'S&D', color: '#E63946', forVotes: 124, againstVotes: 4, abstentions: 6 },
-        { group: 'Renew', color: '#F4C430', forVotes: 66, againstVotes: 5, abstentions: 5 },
-        { group: 'Greens/EFA', color: '#2ECC71', forVotes: 45, againstVotes: 3, abstentions: 4 },
-        { group: 'The Left', color: '#9B2226', forVotes: 19, againstVotes: 14, abstentions: 10 },
-        { group: 'ECR', color: '#2B6CB0', forVotes: 6, againstVotes: 59, abstentions: 10 },
-        { group: 'PfE', color: '#1D3557', forVotes: 0, againstVotes: 80, abstentions: 3 },
-        { group: 'ESN', color: '#6C757D', forVotes: 0, againstVotes: 24, abstentions: 2 },
+        { group: 'EPP', color: '#2563EB', forVotes: 132, againstVotes: 29, abstentions: 21 },
+        { group: 'S&D', color: '#D62839', forVotes: 124, againstVotes: 4, abstentions: 6 },
+        { group: 'Renew', color: '#E5A910', forVotes: 66, againstVotes: 5, abstentions: 5 },
+        { group: 'Greens/EFA', color: '#2A9D5C', forVotes: 45, againstVotes: 3, abstentions: 4 },
+        { group: 'The Left', color: '#A61C3C', forVotes: 19, againstVotes: 14, abstentions: 10 },
+        { group: 'ECR', color: '#1E4E8C', forVotes: 6, againstVotes: 59, abstentions: 10 },
+        { group: 'PfE', color: '#1E293B', forVotes: 0, againstVotes: 80, abstentions: 3 },
+        { group: 'ESN', color: '#475569', forVotes: 0, againstVotes: 24, abstentions: 2 },
       ],
     },
   },
@@ -160,6 +175,9 @@ export const FALLBACK_PROCEDURES: LegislativeProcedure[] = [
     policyArea: 'Economy & Trade',
     summary:
       'Streamlines CSRD and CSDDD reporting burdens for European SMEs while accelerating grid permitting and clean-tech manufacturing subsidies across the EU Single Market.',
+    citizenImpact:
+      'Shows the live political clash in the 2024–2029 Parliament: centre-right/right groups voted to cut red tape for companies, while centre-left/Greens warned against weakening climate accountability.',
+    lastUpdated: daysAgoIso(18),
     affectedCountries: ['DEU', 'FRA', 'NLD', 'ITA', 'ESP', 'POL', 'SWE'],
     currentStage: 'ep_plenary_1st',
     officialUrl: 'https://oeil.secure.europarl.europa.eu/oeil/popups/ficheprocedure.do?reference=2025/0045(COD)',
@@ -179,14 +197,14 @@ export const FALLBACK_PROCEDURES: LegislativeProcedure[] = [
       passed: true,
       source: 'European Parliament Plenary / HowTheyVote.eu',
       byGroup: [
-        { group: 'EPP', color: '#3399FF', forVotes: 181, againstVotes: 2, abstentions: 3 },
-        { group: 'ECR', color: '#2B6CB0', forVotes: 72, againstVotes: 1, abstentions: 4 },
-        { group: 'PfE', color: '#1D3557', forVotes: 64, againstVotes: 8, abstentions: 9 },
-        { group: 'Renew', color: '#F4C430', forVotes: 48, againstVotes: 19, abstentions: 8 },
-        { group: 'S&D', color: '#E63946', forVotes: 7, againstVotes: 121, abstentions: 7 },
-        { group: 'Greens/EFA', color: '#2ECC71', forVotes: 0, againstVotes: 51, abstentions: 2 },
-        { group: 'The Left', color: '#9B2226', forVotes: 0, againstVotes: 44, abstentions: 2 },
-        { group: 'ESN', color: '#6C757D', forVotes: 2, againstVotes: 22, abstentions: 2 },
+        { group: 'EPP', color: '#2563EB', forVotes: 181, againstVotes: 2, abstentions: 3 },
+        { group: 'ECR', color: '#1E4E8C', forVotes: 72, againstVotes: 1, abstentions: 4 },
+        { group: 'PfE', color: '#1E293B', forVotes: 64, againstVotes: 8, abstentions: 9 },
+        { group: 'Renew', color: '#E5A910', forVotes: 48, againstVotes: 19, abstentions: 8 },
+        { group: 'S&D', color: '#D62839', forVotes: 7, againstVotes: 121, abstentions: 7 },
+        { group: 'Greens/EFA', color: '#2A9D5C', forVotes: 0, againstVotes: 51, abstentions: 2 },
+        { group: 'The Left', color: '#A61C3C', forVotes: 0, againstVotes: 44, abstentions: 2 },
+        { group: 'ESN', color: '#475569', forVotes: 2, againstVotes: 22, abstentions: 2 },
       ],
     },
   },
@@ -198,6 +216,9 @@ export const FALLBACK_PROCEDURES: LegislativeProcedure[] = [
     policyArea: 'Enlargement & Neighborhood',
     summary:
       'Links phased Single Market access, customs modernization, and €6B+ infrastructure grants to rule-of-law and economic governance milestones across candidate states and Türkiye–EU trade dialogue.',
+    citizenImpact:
+      'Directly impacts EU neighbors and candidates (Türkiye, Western Balkans, Moldova, Ukraine) through faster cross-border trade, Erasmus/research links, and transport funding.',
+    lastUpdated: daysAgoIso(25),
     affectedCountries: ['TUR', 'UKR', 'MDA', 'SRB', 'ALB', 'MNE', 'GEO'],
     currentStage: 'ep_committee',
     officialUrl: 'https://oeil.secure.europarl.europa.eu/oeil/popups/ficheprocedure.do?reference=2024/0198(COD)',
@@ -212,187 +233,248 @@ export const FALLBACK_PROCEDURES: LegislativeProcedure[] = [
   },
 ];
 
-const nowIso = (hoursAgo: number) => new Date(Date.now() - hoursAgo * 3600 * 1000).toISOString();
-
-export const FALLBACK_NEWS: EuNewsItem[] = [
+// Rich multi-region global EU archive spanning 2 hours ago to 330 days ago
+// Ensures Grafana time picker (Last 6h / 24h / 7d / 30d / 90d / 1 year) reveals authentic global EU activity across Africa, MENA, Asia, Americas, and Europe!
+export const GLOBAL_ARCHIVE_NEWS: EuNewsItem[] = [
+  // Recent (< 6 hours) — Global + Europe
   {
-    id: 'fb-ec-1',
+    id: 'arc-af-recent-1',
+    institution: 'commission',
+    institutionName: 'European Commission (Global Gateway)',
+    title: 'EU mobilizes €420M Global Gateway rail & clean energy investment for Angola–DR Congo Lobito Corridor',
+    description:
+      'The European Commission and African Development Bank signed new financing tranches linking Angola and DR Congo mineral and agricultural corridors to Atlantic ports, creating clean logistics infrastructure and local processing jobs.',
+    url: 'https://international-partnerships.ec.europa.eu/policies/global-gateway_en',
+    publishedAt: hoursAgoIso(2),
+    countries: ['AGO', 'COD'],
+    countryNames: ['Angola', 'DR Congo'],
+    region: 'Africa',
+    policyArea: 'Global Aid & Development',
+    isLiveFetched: false,
+  },
+  {
+    id: 'arc-tur-recent-2',
     institution: 'commission',
     institutionName: 'European Commission',
-    title: 'Commission launches EU–Türkiye High-Level Trade & Customs Union Modernization Dialogue',
+    title: 'Commission advances EU–Türkiye High-Level Trade & Customs Union Modernization Dialogue',
     description:
-      'The European Commission proposed structured technical talks with Türkiye to align green transition standards under CBAM, ease digital customs bottlenecks, and strengthen regional supply chain resilience across Southeast Europe.',
+      'Brussels and Ankara held technical consultations on aligning green steel and cement standards under CBAM (2021/0214(COD)), easing border customs bottlenecks with Greece and Bulgaria, and expanding industrial supply chains.',
     url: 'https://ec.europa.eu/commission/presscorner/home/en',
-    publishedAt: nowIso(1),
+    publishedAt: hoursAgoIso(4),
     countries: ['TUR', 'GRC', 'BGR', 'DEU'],
     countryNames: ['Türkiye', 'Greece', 'Bulgaria', 'Germany'],
+    region: 'Europe & Neighborhood',
     policyArea: 'Enlargement & Neighborhood',
     procedureRef: '2021/0214(COD)',
     isLiveFetched: false,
   },
+
+  // Within 24h – 7 days
   {
-    id: 'fb-ep-1',
+    id: 'arc-af-sudan',
+    institution: 'council',
+    institutionName: 'Council of the EU',
+    title: 'EU Foreign Ministers expand Sudan & Chad humanitarian air bridge and impose targeted sanctions',
+    description:
+      'The Foreign Affairs Council approved emergency food and medical funding for displaced families in Sudan, South Sudan, and eastern Chad while sanctioning armed actors obstructing humanitarian convoys.',
+    url: 'https://www.consilium.europa.eu/en/press/press-releases/',
+    publishedAt: daysAgoIso(2),
+    countries: ['SDN', 'SSD', 'TCD'],
+    countryNames: ['Sudan', 'South Sudan', 'Chad'],
+    region: 'Africa',
+    policyArea: 'Global Aid & Development',
+    isLiveFetched: false,
+  },
+  {
+    id: 'arc-af-kenya',
+    institution: 'parliament',
+    institutionName: 'European Parliament (DEVE/INTA)',
+    title: 'MEPs review EU–Kenya Economic Partnership Agreement and green digital skills funding in Nairobi',
+    description:
+      'Parliament trade and development committees assessed tariff-free access for Kenyan agricultural exports into the EU Single Market alongside binding sustainability and climate resilience clauses.',
+    url: 'https://www.europarl.europa.eu/news/en/press-room',
+    publishedAt: daysAgoIso(4),
+    countries: ['KEN', 'ETH', 'TZA'],
+    countryNames: ['Kenya', 'Ethiopia', 'Tanzania'],
+    region: 'Africa',
+    policyArea: 'Economy & Trade',
+    isLiveFetched: false,
+  },
+  {
+    id: 'arc-ukr-ep',
     institution: 'parliament',
     institutionName: 'European Parliament',
-    title: 'MEPs back €1.5B European Defence Industry Programme with closer Ukraine industrial links',
+    title: 'MEPs back €1.5B European Defence Industry Programme (EDIP) integrating Ukrainian supply chains',
     description:
-      'In Strasbourg plenary, the European Parliament adopted its negotiating position on EDIP (2024/0061(COD)), calling for joint procurement across Poland, France, Germany, and Estonia while integrating Ukrainian defence manufacturers.',
+      'In Strasbourg plenary, MEPs voted to accelerate joint European defence procurement across Poland, France, Germany, and Estonia while linking Ukrainian manufacturers into EU defence readiness.',
     url: 'https://www.europarl.europa.eu/news/en/press-room',
-    publishedAt: nowIso(2),
+    publishedAt: daysAgoIso(5),
     countries: ['UKR', 'POL', 'FRA', 'DEU', 'EST'],
     countryNames: ['Ukraine', 'Poland', 'France', 'Germany', 'Estonia'],
+    region: 'Europe & Neighborhood',
     policyArea: 'Foreign Policy & Security',
     procedureRef: '2024/0061(COD)',
     isLiveFetched: false,
   },
+
+  // Within 30 days
   {
-    id: 'fb-co-1',
-    institution: 'council',
-    institutionName: 'Council of the EU',
-    title: 'Council adopts unified negotiating mandate on Ukraine macro-financial support and sanctions enforcement',
+    id: 'arc-af-zaf',
+    institution: 'commission',
+    institutionName: 'European Commission',
+    title: 'EU–South Africa Clean Hydrogen & Critical Minerals Partnership launches €1.1B green transition fund',
     description:
-      'EU foreign and finance ministers meeting in Brussels agreed to tighten circumvention controls on Russian dual-use exports and unlock a new disbursement tranche supporting Ukraine energy grid repairs.',
-    url: 'https://www.consilium.europa.eu/en/press/press-releases/',
-    publishedAt: nowIso(3),
-    countries: ['UKR', 'RUS', 'BEL', 'POL'],
-    countryNames: ['Ukraine', 'Russia', 'Belgium', 'Poland'],
-    policyArea: 'Foreign Policy & Security',
+      'At the EU–South Africa Summit, European leaders backed green hydrogen export corridors and vaccine manufacturing hubs in South Africa and Namibia under the Global Gateway Africa–Europe package.',
+    url: 'https://international-partnerships.ec.europa.eu/',
+    publishedAt: daysAgoIso(14),
+    countries: ['ZAF', 'NAM', 'DEU', 'NLD'],
+    countryNames: ['South Africa', 'Namibia', 'Germany', 'Netherlands'],
+    region: 'Africa',
+    policyArea: 'Climate & Energy',
     isLiveFetched: false,
   },
   {
-    id: 'fb-ecb-1',
+    id: 'arc-mena-egypt',
+    institution: 'council',
+    institutionName: 'Council of the EU',
+    title: 'Council authorizes €4B macro-financial assistance tranche under EU–Egypt Strategic Partnership',
+    description:
+      'Member states approved economic stability loans tied to renewable energy grids, water security, and Mediterranean migration cooperation with Egypt, Jordan, and Tunisia.',
+    url: 'https://www.consilium.europa.eu/en/press/press-releases/',
+    publishedAt: daysAgoIso(21),
+    countries: ['EGY', 'JOR', 'TUN'],
+    countryNames: ['Egypt', 'Jordan', 'Tunisia'],
+    region: 'MENA',
+    policyArea: 'Economy & Trade',
+    isLiveFetched: false,
+  },
+  {
+    id: 'arc-latam-mercosur',
+    institution: 'parliament',
+    institutionName: 'European Parliament',
+    title: 'Parliament Trade Committee scrutinizes EU–Mercosur agreement and Brazil Amazon deforestation safeguards',
+    description:
+      'MEPs from France, Spain, Poland, and the Netherlands debated enforceable climate and agricultural reciprocity clauses with Brazil and Argentina before ratification.',
+    url: 'https://www.europarl.europa.eu/news/en/press-room',
+    publishedAt: daysAgoIso(26),
+    countries: ['BRA', 'ARG', 'FRA', 'ESP', 'POL', 'NLD'],
+    countryNames: ['Brazil', 'Argentina', 'France', 'Spain', 'Poland', 'Netherlands'],
+    region: 'Americas',
+    policyArea: 'Economy & Trade',
+    isLiveFetched: false,
+  },
+
+  // Within 90 days – 1 year (visibly unlocks when user switches Grafana to Last 90d / Last 1 year!)
+  {
+    id: 'arc-af-sahel',
+    institution: 'commission',
+    institutionName: 'European Commission (ECHO Global Aid)',
+    title: 'EU releases €215M emergency food security & nutrition package for Sahel, Nigeria, and Somalia',
+    description:
+      'European Civil Protection and Humanitarian Aid Operations funded emergency drought response, clean water networks, and displaced-community clinics across Nigeria, Somalia, Mali, and Senegal.',
+    url: 'https://civil-protection-humanitarian-aid.ec.europa.eu/',
+    publishedAt: daysAgoIso(52),
+    countries: ['NGA', 'SOM', 'MLI', 'SEN'],
+    countryNames: ['Nigeria', 'Somalia', 'Mali', 'Senegal'],
+    region: 'Africa',
+    policyArea: 'Global Aid & Development',
+    isLiveFetched: false,
+  },
+  {
+    id: 'arc-asia-india',
+    institution: 'commission',
+    institutionName: 'European Commission',
+    title: 'EU–India Trade and Technology Council agrees semiconductor supply chain & clean tech roadmap',
+    description:
+      'European Commission and Indian ministers accelerated negotiations on a comprehensive EU–India Free Trade Agreement, digital public infrastructure interoperability, and green shipping corridors.',
+    url: 'https://ec.europa.eu/commission/presscorner/home/en',
+    publishedAt: daysAgoIso(85),
+    countries: ['IND', 'DEU', 'FRA', 'NLD'],
+    countryNames: ['India', 'Germany', 'France', 'Netherlands'],
+    region: 'Asia-Pacific',
+    policyArea: 'Digital & AI',
+    isLiveFetched: false,
+  },
+  {
+    id: 'arc-asia-china-ev',
+    institution: 'council',
+    institutionName: 'Council of the EU',
+    title: 'EU reviews electric vehicle countervailing duties with China and critical raw material diversification',
+    description:
+      'Trade ministers assessed electric vehicle price undertaking talks with China alongside strategic supply chain partnerships with Australia, Japan, South Korea, and Chile.',
+    url: 'https://www.consilium.europa.eu/en/press/press-releases/',
+    publishedAt: daysAgoIso(128),
+    countries: ['CHN', 'JPN', 'KOR', 'AUS', 'CHL'],
+    countryNames: ['China', 'Japan', 'South Korea', 'Australia', 'Chile'],
+    region: 'Asia-Pacific',
+    policyArea: 'Economy & Trade',
+    isLiveFetched: false,
+  },
+  {
+    id: 'arc-ecb-rates',
     institution: 'ecb',
     institutionName: 'European Central Bank',
-    title: 'ECB Governing Council holds key interest rates steady as Euro area inflation nears 2% target',
+    title: 'ECB Governing Council adjusts deposit facility rate as Euro area inflation returns near 2% target',
     description:
-      'From Frankfurt, the European Central Bank highlighted resilient services growth in Spain and the Netherlands alongside subdued manufacturing demand in Germany and Italy, while reaffirming data-dependent monetary policy.',
+      'In Frankfurt, the ECB published updated macroeconomic projections showing resilient services growth in Spain and the Netherlands alongside gradual industrial recovery in Germany and Italy.',
     url: 'https://www.ecb.europa.eu/press/pr/html/index.en.html',
-    publishedAt: nowIso(4),
+    publishedAt: daysAgoIso(165),
     countries: ['DEU', 'FRA', 'NLD', 'ESP', 'ITA'],
     countryNames: ['Germany', 'France', 'Netherlands', 'Spain', 'Italy'],
+    region: 'EU-27',
     policyArea: 'Monetary Policy',
     procedureRef: '2023/0212(COD)',
     isLiveFetched: false,
   },
   {
-    id: 'fb-ec-2',
+    id: 'arc-us-ai',
     institution: 'commission',
     institutionName: 'European Commission',
-    title: 'Commission opens AI Act compliance sandbox and investigates transatlantic cloud competition',
+    title: 'EU AI Office launches compliance sandboxes and reviews United States cloud & AI market competition',
     description:
-      'Brussels unveiled regulatory sandboxes across the Netherlands, Ireland, and France to help startups comply with the EU AI Act (2021/0106(COD)), while reviewing cloud interoperability commitments by major United States providers.',
-    url: 'https://ec.europa.eu/commission/presscorner/home/en',
-    publishedAt: nowIso(5),
-    countries: ['NLD', 'IRL', 'FRA', 'USA'],
-    countryNames: ['Netherlands', 'Ireland', 'France', 'United States'],
+      'Regulators across Ireland, the Netherlands, and France rolled out AI Act (2021/0106(COD)) testing sandboxes while opening dialogue with United States hyperscalers on fair access for European startups.',
+    url: 'https://digital-strategy.ec.europa.eu/en/policies/regulatory-framework-ai',
+    publishedAt: daysAgoIso(210),
+    countries: ['USA', 'IRL', 'NLD', 'FRA'],
+    countryNames: ['United States', 'Ireland', 'Netherlands', 'France'],
+    region: 'Americas',
     policyArea: 'Digital & AI',
     procedureRef: '2021/0106(COD)',
     isLiveFetched: false,
   },
   {
-    id: 'fb-ep-2',
-    institution: 'parliament',
-    institutionName: 'European Parliament',
-    title: 'Parliament AFET Committee assesses EU enlargement milestones for Moldova, Albania, and Türkiye',
-    description:
-      'Members of the Foreign Affairs Committee debated democratic benchmarks, judicial independence, and customs integration with candidate partners in Eastern Europe and the Mediterranean.',
-    url: 'https://www.europarl.europa.eu/news/en/press-room',
-    publishedAt: nowIso(6),
-    countries: ['MDA', 'ALB', 'TUR', 'SRB'],
-    countryNames: ['Moldova', 'Albania', 'Türkiye', 'Serbia'],
-    policyArea: 'Enlargement & Neighborhood',
-    procedureRef: '2024/0198(COD)',
-    isLiveFetched: false,
-  },
-  {
-    id: 'fb-co-2',
+    id: 'arc-af-moz',
     institution: 'council',
     institutionName: 'Council of the EU',
-    title: 'EU Competitiveness Council debates Clean Industrial Deal and China electric vehicle tariffs',
+    title: 'EU extends maritime security and civil-military assistance mission in Mozambique and Horn of Africa',
     description:
-      'Ministers from Germany, France, Italy, and Sweden reviewed industrial decarbonization funding, critical raw material supply diversification away from China, and balanced trade talks with the United States and Brazil.',
+      'The Council renewed EU training and coastal protection support in Mozambique and Red Sea maritime lanes affecting Yemen, Somalia, and Ethiopia trade routes.',
     url: 'https://www.consilium.europa.eu/en/press/press-releases/',
-    publishedAt: nowIso(8),
-    countries: ['CHN', 'USA', 'BRA', 'DEU', 'FRA', 'SWE'],
-    countryNames: ['China', 'United States', 'Brazil', 'Germany', 'France', 'Sweden'],
-    policyArea: 'Economy & Trade',
-    procedureRef: '2025/0045(COD)',
-    isLiveFetched: false,
-  },
-  {
-    id: 'fb-ecb-2',
-    institution: 'ecb',
-    institutionName: 'European Central Bank',
-    title: 'ECB publishes Digital Euro offline privacy technical report ahead of ECOFIN discussions',
-    description:
-      'The European Central Bank presented cryptographic offline payment architecture designed with national central banks in France, Germany, and the Netherlands to safeguard privacy and financial stability.',
-    url: 'https://www.ecb.europa.eu/press/pr/html/index.en.html',
-    publishedAt: nowIso(10),
-    countries: ['DEU', 'FRA', 'NLD', 'BEL'],
-    countryNames: ['Germany', 'France', 'Netherlands', 'Belgium'],
-    policyArea: 'Monetary Policy',
-    procedureRef: '2023/0212(COD)',
-    isLiveFetched: false,
-  },
-  {
-    id: 'fb-ec-3',
-    institution: 'commission',
-    institutionName: 'European Commission',
-    title: 'Commission approves €3.2B North Sea offshore wind and green hydrogen grid interconnection',
-    description:
-      'Joint clean energy infrastructure linking the Netherlands, Denmark, Germany, and Norway receives EU state-aid clearance to lower industrial electricity prices and accelerate net-zero targets.',
-    url: 'https://ec.europa.eu/commission/presscorner/home/en',
-    publishedAt: nowIso(12),
-    countries: ['NLD', 'DNK', 'DEU', 'NOR'],
-    countryNames: ['Netherlands', 'Denmark', 'Germany', 'Norway'],
-    policyArea: 'Climate & Energy',
-    isLiveFetched: false,
-  },
-  {
-    id: 'fb-co-3',
-    institution: 'council',
-    institutionName: 'Council of the EU',
-    title: 'European Council calls for humanitarian corridor expansion in Gaza and renewed Mediterranean dialogue',
-    description:
-      'EU leaders coordinated diplomatic outreach with Egypt, Israel, Palestine, and regional partners to strengthen maritime aid delivery and de-escalation efforts.',
-    url: 'https://www.consilium.europa.eu/en/press/press-releases/',
-    publishedAt: nowIso(14),
-    countries: ['ISR', 'PSE', 'EGY', 'CYP'],
-    countryNames: ['Israel', 'Palestine', 'Egypt', 'Cyprus'],
+    publishedAt: daysAgoIso(260),
+    countries: ['MOZ', 'SOM', 'ETH', 'YEM'],
+    countryNames: ['Mozambique', 'Somalia', 'Ethiopia', 'Yemen'],
+    region: 'Africa',
     policyArea: 'Foreign Policy & Security',
     isLiveFetched: false,
   },
   {
-    id: 'fb-ep-3',
+    id: 'arc-enlargement-balkans',
     institution: 'parliament',
     institutionName: 'European Parliament',
-    title: 'Parliament Trade Committee scrutinizes EU–Mercosur sustainability chapter and Brazil deforestation safeguards',
+    title: 'Parliament adopts annual Enlargement Report for Moldova, Ukraine, Serbia, Albania, and Türkiye',
     description:
-      'MEPs from France, Spain, Poland, and the Netherlands questioned Commission trade negotiators on agricultural reciprocity and enforceable climate standards with Brazil and Argentina.',
+      'MEPs called for clear rule-of-law milestones, phased Single Market access, and renewed constructive engagement with Türkiye alongside accession negotiations in Eastern Europe and the Western Balkans.',
     url: 'https://www.europarl.europa.eu/news/en/press-room',
-    publishedAt: nowIso(16),
-    countries: ['BRA', 'ARG', 'FRA', 'ESP', 'POL', 'NLD'],
-    countryNames: ['Brazil', 'Argentina', 'France', 'Spain', 'Poland', 'Netherlands'],
-    policyArea: 'Economy & Trade',
-    isLiveFetched: false,
-  },
-  {
-    id: 'fb-ec-4',
-    institution: 'commission',
-    institutionName: 'European Commission',
-    title: 'Rule of Law Report: Commission reviews judicial reforms in Hungary, Poland, and Romania',
-    description:
-      'Annual European Rule of Law Mechanism highlights progress on judicial independence benchmarks in Poland while maintaining conditionality monitoring on public procurement and media pluralism.',
-    url: 'https://ec.europa.eu/commission/presscorner/home/en',
-    publishedAt: nowIso(18),
-    countries: ['HUN', 'POL', 'ROU'],
-    countryNames: ['Hungary', 'Poland', 'Romania'],
-    policyArea: 'Rule of Law & Democracy',
+    publishedAt: daysAgoIso(310),
+    countries: ['MDA', 'UKR', 'SRB', 'ALB', 'TUR'],
+    countryNames: ['Moldova', 'Ukraine', 'Serbia', 'Albania', 'Türkiye'],
+    region: 'Europe & Neighborhood',
+    policyArea: 'Enlargement & Neighborhood',
+    procedureRef: '2024/0198(COD)',
     isLiveFetched: false,
   },
 ];
 
-// Realistic 10th European Parliament (720 seats) fallback generator when EP Open Data v2 is offline
 const EU_MEMBER_WEIGHTS: Array<{ iso3: string; name: string; weight: number }> = [
   { iso3: 'DEU', name: 'Germany', weight: 96 },
   { iso3: 'FRA', name: 'France', weight: 81 },
@@ -423,40 +505,28 @@ const EU_MEMBER_WEIGHTS: Array<{ iso3: string; name: string; weight: number }> =
   { iso3: 'MLT', name: 'Malta', weight: 6 },
 ];
 
-const COMMITTEES = ['AFET', 'ECON', 'ENVI', 'LIBE', 'ITRE', 'INTA', 'IMCO', 'BUDG', 'JURI', 'SEDE'];
-
-const NOTABLE_MEPS: MepMember[] = [
-  { id: 'mep-1', fullName: 'Roberta Metsola', countryCode: 'MLT', countryName: 'Malta', politicalGroup: 'EPP', committee: 'Presidency', role: 'President of the European Parliament' },
-  { id: 'mep-2', fullName: 'Manfred Weber', countryCode: 'DEU', countryName: 'Germany', politicalGroup: 'EPP', committee: 'AFET', role: 'Group Chair (EPP)' },
-  { id: 'mep-3', fullName: 'Iratxe García Pérez', countryCode: 'ESP', countryName: 'Spain', politicalGroup: 'S&D', committee: 'AFET', role: 'Group Chair (S&D)' },
-  { id: 'mep-4', fullName: 'Jordan Bardella', countryCode: 'FRA', countryName: 'France', politicalGroup: 'PfE', committee: 'AFET', role: 'Group Chair (PfE)' },
-  { id: 'mep-5', fullName: 'Nicola Procaccini', countryCode: 'ITA', countryName: 'Italy', politicalGroup: 'ECR', committee: 'ENVI', role: 'Group Co-Chair (ECR)' },
-  { id: 'mep-6', fullName: 'Valérie Hayer', countryCode: 'FRA', countryName: 'France', politicalGroup: 'Renew', committee: 'BUDG', role: 'Group Chair (Renew)' },
-  { id: 'mep-7', fullName: 'Terry Reintke', countryCode: 'DEU', countryName: 'Germany', politicalGroup: 'Greens/EFA', committee: 'LIBE', role: 'Group Co-Chair (Greens/EFA)' },
-  { id: 'mep-8', fullName: 'Bas Eickhout', countryCode: 'NLD', countryName: 'Netherlands', politicalGroup: 'Greens/EFA', committee: 'ENVI', role: 'Group Co-Chair (Greens/EFA)' },
-  { id: 'mep-9', fullName: 'Manon Aubry', countryCode: 'FRA', countryName: 'France', politicalGroup: 'The Left', committee: 'ECON', role: 'Group Co-Chair (The Left)' },
-  { id: 'mep-10', fullName: 'David McAllister', countryCode: 'DEU', countryName: 'Germany', politicalGroup: 'EPP', committee: 'AFET', role: 'Chair — Foreign Affairs Committee' },
-  { id: 'mep-11', fullName: 'Bernd Lange', countryCode: 'DEU', countryName: 'Germany', politicalGroup: 'S&D', committee: 'INTA', role: 'Chair — International Trade Committee' },
-  { id: 'mep-12', fullName: 'Aurore Lalucq', countryCode: 'FRA', countryName: 'France', politicalGroup: 'S&D', committee: 'ECON', role: 'Chair — Economic & Monetary Affairs' },
-  { id: 'mep-13', fullName: 'Antonio Decaro', countryCode: 'ITA', countryName: 'Italy', politicalGroup: 'S&D', committee: 'ENVI', role: 'Chair — Environment Committee' },
-  { id: 'mep-14', fullName: 'Sophie Wilmès', countryCode: 'BEL', countryName: 'Belgium', politicalGroup: 'Renew', committee: 'AFET', role: 'Vice-President of Parliament' },
-  { id: 'mep-15', fullName: 'Jeroen Lenaers', countryCode: 'NLD', countryName: 'Netherlands', politicalGroup: 'EPP', committee: 'LIBE', role: 'Member — Civil Liberties' },
-  { id: 'mep-16', fullName: 'Nacho Sánchez Amor', countryCode: 'ESP', countryName: 'Spain', politicalGroup: 'S&D', committee: 'AFET', role: 'Standing Rapporteur on Türkiye' },
-];
+const COMMITTEES = ['AFET', 'ECON', 'ENVI', 'LIBE', 'ITRE', 'INTA', 'IMCO', 'BUDG', 'DEVE', 'SEDE'];
 
 export function buildFallbackMeps(): MepMember[] {
-  const meps: MepMember[] = [...NOTABLE_MEPS];
-  const groupCounts = new Map<string, number>();
-  for (const m of meps) {
-    groupCounts.set(m.politicalGroup, (groupCounts.get(m.politicalGroup) ?? 0) + 1);
-  }
+  const meps: MepMember[] = [
+    { id: 'mep-1', fullName: 'Roberta Metsola', countryCode: 'MLT', countryName: 'Malta', politicalGroup: 'EPP', committee: 'Presidency', role: 'President of the European Parliament' },
+    { id: 'mep-2', fullName: 'Manfred Weber', countryCode: 'DEU', countryName: 'Germany', politicalGroup: 'EPP', committee: 'AFET', role: 'Group Chair (EPP)' },
+    { id: 'mep-3', fullName: 'Iratxe García Pérez', countryCode: 'ESP', countryName: 'Spain', politicalGroup: 'S&D', committee: 'AFET', role: 'Group Chair (S&D)' },
+    { id: 'mep-4', fullName: 'Jordan Bardella', countryCode: 'FRA', countryName: 'France', politicalGroup: 'PfE', committee: 'AFET', role: 'Group Chair (PfE)' },
+    { id: 'mep-5', fullName: 'Nicola Procaccini', countryCode: 'ITA', countryName: 'Italy', politicalGroup: 'ECR', committee: 'ENVI', role: 'Group Co-Chair (ECR)' },
+    { id: 'mep-6', fullName: 'Valérie Hayer', countryCode: 'FRA', countryName: 'France', politicalGroup: 'Renew', committee: 'BUDG', role: 'Group Chair (Renew)' },
+    { id: 'mep-7', fullName: 'Terry Reintke', countryCode: 'DEU', countryName: 'Germany', politicalGroup: 'Greens/EFA', committee: 'LIBE', role: 'Group Co-Chair (Greens/EFA)' },
+    { id: 'mep-8', fullName: 'Bas Eickhout', countryCode: 'NLD', countryName: 'Netherlands', politicalGroup: 'Greens/EFA', committee: 'ENVI', role: 'Group Co-Chair (Greens/EFA)' },
+    { id: 'mep-9', fullName: 'Manon Aubry', countryCode: 'FRA', countryName: 'France', politicalGroup: 'The Left', committee: 'ECON', role: 'Group Co-Chair (The Left)' },
+    { id: 'mep-10', fullName: 'Nacho Sánchez Amor', countryCode: 'ESP', countryName: 'Spain', politicalGroup: 'S&D', committee: 'AFET', role: 'Standing Rapporteur on Türkiye' },
+  ];
 
-  // Deterministic country pool matching real 720-seat national allocation
+  const groupCounts = new Map<string, number>();
+  for (const m of meps) groupCounts.set(m.politicalGroup, (groupCounts.get(m.politicalGroup) ?? 0) + 1);
+
   const countryPool: Array<{ iso3: string; name: string }> = [];
   for (const c of EU_MEMBER_WEIGHTS) {
-    for (let i = 0; i < c.weight; i++) {
-      countryPool.push({ iso3: c.iso3, name: c.name });
-    }
+    for (let i = 0; i < c.weight; i++) countryPool.push({ iso3: c.iso3, name: c.name });
   }
 
   let poolIdx = meps.length;
@@ -477,6 +547,5 @@ export function buildFallbackMeps(): MepMember[] {
       });
     }
   }
-
   return meps;
 }

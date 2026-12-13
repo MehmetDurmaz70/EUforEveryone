@@ -7,15 +7,15 @@ const GROUP_COLOR_MAP = new Map(POLITICAL_GROUPS.map((g) => [g.shortName.toUpper
 
 function mapGroupCode(raw: string): { shortName: string; color: string } {
   const u = (raw || '').toUpperCase();
-  if (u.includes('EPP') || u.includes('PPE')) return { shortName: 'EPP', color: '#3399FF' };
-  if (u.includes('S&D') || u.includes('SD')) return { shortName: 'S&D', color: '#E63946' };
-  if (u.includes('PFE') || u.includes('PATRIOT') || u.includes('ID')) return { shortName: 'PfE', color: '#1D3557' };
-  if (u.includes('ECR')) return { shortName: 'ECR', color: '#2B6CB0' };
-  if (u.includes('RENEW')) return { shortName: 'Renew', color: '#F4C430' };
-  if (u.includes('GREEN') || u.includes('GREENS')) return { shortName: 'Greens/EFA', color: '#2ECC71' };
-  if (u.includes('LEFT') || u.includes('GUE')) return { shortName: 'The Left', color: '#9B2226' };
-  if (u.includes('ESN')) return { shortName: 'ESN', color: '#6C757D' };
-  return { shortName: raw || 'NI', color: GROUP_COLOR_MAP.get(u) || '#94A3B8' };
+  if (u.includes('EPP') || u.includes('PPE')) return { shortName: 'EPP', color: '#2563EB' };
+  if (u.includes('S&D') || u.includes('SD')) return { shortName: 'S&D', color: '#D62839' };
+  if (u.includes('PFE') || u.includes('PATRIOT') || u.includes('ID')) return { shortName: 'PfE', color: '#1E293B' };
+  if (u.includes('ECR')) return { shortName: 'ECR', color: '#1E4E8C' };
+  if (u.includes('RENEW')) return { shortName: 'Renew', color: '#E5A910' };
+  if (u.includes('GREEN') || u.includes('GREENS')) return { shortName: 'Greens/EFA', color: '#2A9D5C' };
+  if (u.includes('LEFT') || u.includes('GUE')) return { shortName: 'The Left', color: '#A61C3C' };
+  if (u.includes('ESN')) return { shortName: 'ESN', color: '#475569' };
+  return { shortName: raw || 'NI', color: GROUP_COLOR_MAP.get(u) || '#64748B' };
 }
 
 export async function fetchHowTheyVoteProcedures(): Promise<{
@@ -30,7 +30,7 @@ export async function fetchHowTheyVoteProcedures(): Promise<{
       signal: controller.signal,
       headers: {
         Accept: 'application/json',
-        'User-Agent': 'EUPulse-MIS233-AcademicResearch/1.0',
+        'User-Agent': 'EUforCitizens-MIS233/1.0',
       },
     });
     clearTimeout(timer);
@@ -39,7 +39,7 @@ export async function fetchHowTheyVoteProcedures(): Promise<{
     const json: any = await res.json();
     const results: any[] = Array.isArray(json?.results) ? json.results : [];
 
-    const procedures: LegislativeProcedure[] = results.slice(0, 5).map((v: any, idx: number) => {
+    const procedures: LegislativeProcedure[] = results.slice(0, 6).map((v: any, idx: number) => {
       const ref = v.reference || `EP-VOTE-${v.id || idx}`;
       const title = v.display_title || v.description || `European Parliament Roll-Call Vote #${v.id}`;
       const stats = v.stats || {};
@@ -60,15 +60,20 @@ export async function fetchHowTheyVoteProcedures(): Promise<{
       });
 
       const voteDate = v.timestamp ? String(v.timestamp).slice(0, 10) : checkedAt.slice(0, 10);
+      const passed = totalFor > totalAgainst;
 
       return {
         id: `htv-${v.id || idx}`,
         reference: String(ref),
-        shortTitle: String(title).slice(0, 70),
+        shortTitle: String(title).length > 70 ? `${String(title).slice(0, 67)}...` : String(title),
         title: String(title),
         policyArea: 'Rule of Law & Democracy',
-        summary: `Live roll-call vote recorded in European Parliament Plenary on ${voteDate} via HowTheyVote.eu (${totalFor} For, ${totalAgainst} Against, ${totalAbstain} Abstentions).`,
-        affectedCountries: ['FRA', 'BEL', 'DEU'],
+        summary: `Official Plenary roll-call vote recorded on ${voteDate} via HowTheyVote.eu (${totalFor} For, ${totalAgainst} Against, ${totalAbstain} Abstentions).`,
+        citizenImpact: passed
+          ? `Approved by elected MEPs (${totalFor} to ${totalAgainst}). Shows which political families built the winning majority in Strasbourg.`
+          : `Rejected by Parliament (${totalAgainst} Against vs ${totalFor} For). Demonstrates parliamentary checks on proposals.`,
+        lastUpdated: v.timestamp ? new Date(v.timestamp).toISOString() : checkedAt,
+        affectedCountries: ['FRA', 'DEU', 'ITA', 'ESP'],
         currentStage: 'ep_plenary_1st',
         officialUrl: `https://howtheyvote.eu/votes/${v.id}`,
         stages: [
@@ -86,7 +91,7 @@ export async function fetchHowTheyVoteProcedures(): Promise<{
                 totalFor,
                 totalAgainst,
                 totalAbstain,
-                passed: totalFor > totalAgainst,
+                passed,
                 source: 'HowTheyVote.eu Live API',
                 byGroup,
               }

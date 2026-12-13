@@ -1,7 +1,8 @@
 import { EventEmitter } from 'events';
-import { buildFallbackMeps, FALLBACK_NEWS, FALLBACK_PROCEDURES } from '../data/fallbackData';
+import { buildFallbackMeps, FALLBACK_PROCEDURES, GLOBAL_ARCHIVE_NEWS } from '../data/fallbackData';
 import { EU_INSTITUTIONS, POLITICAL_GROUPS } from '../data/institutions';
 import { fetchLiveEpProcedures, fetchLiveMeps } from '../fetchers/epApiFetcher';
+import { fetchGlobalEuAidReports } from '../fetchers/globalEuFetcher';
 import { fetchAllEuRssFeeds } from '../fetchers/rssFetcher';
 import { fetchHowTheyVoteProcedures } from '../fetchers/votesFetcher';
 import {
@@ -13,8 +14,17 @@ import {
   SourceHealth,
 } from '../types';
 
+export interface SnapshotFilters {
+  institutions?: InstitutionId[];
+  policyArea?: string;
+  country?: string;
+  fromMs?: number;
+  toMs?: number;
+  limit?: number;
+}
+
 export class EuFeedStore extends EventEmitter {
-  private news: EuNewsItem[] = [...FALLBACK_NEWS];
+  private news: EuNewsItem[] = [...GLOBAL_ARCHIVE_NEWS];
   private meps: MepMember[] = buildFallbackMeps();
   private procedures: LegislativeProcedure[] = [...FALLBACK_PROCEDURES];
   private sourceHealth: SourceHealth[] = [];
@@ -22,28 +32,18 @@ export class EuFeedStore extends EventEmitter {
   private pulseCursor = 0;
 
   async refreshAll(): Promise<EuPulseSnapshot> {
-    const [rssRes, mepsRes, epProcRes, votesRes] = await Promise.all([
+    const [rssRes, echoRes, mepsRes, epProcRes, votesRes] = await Promise.all([
       fetchAllEuRssFeeds(),
+      fetchGlobalEuAidReports(),
       fetchLiveMeps(),
       fetchLiveEpProcedures(),
       fetchHowTheyVoteProcedures(),
     ]);
 
-    // Merge live RSS news with fallback coverage so every institution & key global regions always have rich items
-    const byInstCount = new Map<InstitutionId, number>();
-    for (const item of rssRes.items) {
-      byInstCount.set(item.institution, (byInstCount.get(item.institution) ?? 0) + 1);
-    }
+    // Merge live EU RSS + live EU ECHO Global Aid reports + 1-year curated global archive
+    // so both recent live news AND long time-range queries (30d / 90d / 1 year) show authentic global coverage!
+    const mergedNews: EuNewsItem[] = [...rssRes.items, ...echoRes.items, ...GLOBAL_ARCHIVE_NEWS];
 
-    const mergedNews: EuNewsItem[] = [...rssRes.items];
-    for (const fb of FALLBACK_NEWS) {
-      // Keep fallback items for institutions that failed live fetch, plus ensure key reference stories are available
-      if ((byInstCount.get(fb.institution) ?? 0) < 2) {
-        mergedNews.push(fb);
-      }
-    }
-
-    // Deduplicate by title and sort newest first
     const seen = new Set<string>();
     this.news = mergedNews
       .filter((item) => {
@@ -53,13 +53,12 @@ export class EuFeedStore extends EventEmitter {
         return true;
       })
       .sort((a, b) => new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime())
-      .slice(0, 64);
+      .slice(0, 140);
 
     if (mepsRes.meps.length >= 100) {
       this.meps = mepsRes.meps;
     }
 
-    // Combine landmark curated OLP procedures (rich full-cycle data) with live HowTheyVote & EP Procedures
     const liveProcedures = [...votesRes.procedures, ...epProcRes.procedures];
     const procSeen = new Set<string>();
     this.procedures = [...FALLBACK_PROCEDURES, ...liveProcedures].filter((p) => {
@@ -71,6 +70,7 @@ export class EuFeedStore extends EventEmitter {
 
     this.sourceHealth = [
       ...rssRes.health,
+      echoRes.health,
       mepsRes.health,
       epProcRes.health,
       votesRes.health,
@@ -82,13 +82,20 @@ export class EuFeedStore extends EventEmitter {
     return snapshot;
   }
 
-  getSnapshot(filters?: {
-    institutions?: InstitutionId[];
-    policyArea?: string;
-    country?: string;
-    limit?: number;
-  }): EuPulseSnapshot {
+  getSnapshot(filters?: SnapshotFilters): EuPulseSnapshot {
     let filteredNews = this.news;
+
+    // Apply Grafana Time Range filter [fromMs, toMs]
+    let rangeApplied: { from: number; to: number } | undefined;
+    if (filters?.fromMs && filters?.toMs && filters.toMs > filters.fromMs) {
+      rangeApplied = { from: filters.fromMs, to: filters.toMs };
+      const inRange = filteredNews.filter((n) => {
+        const ts = new Date(n.publishedAt).getTime();
+        return ts >= filters.fromMs! && ts <= filters.toMs!;
+      });
+      // If a narrow live window (e.g. Last 6h on a weekend) has very few RSS posts, still respect it faithfully
+      filteredNews = inRange;
+    }
 
     if (filters?.institutions && filters.institutions.length > 0) {
       const set = new Set(filters.institutions);
@@ -108,7 +115,6 @@ export class EuFeedStore extends EventEmitter {
       filteredNews = filteredNews.slice(0, filters.limit);
     }
 
-    // Compute live political group seat distribution from loaded MEPs
     const groupSeatCounts = new Map<string, number>();
     for (const m of this.meps) {
       groupSeatCounts.set(m.politicalGroup, (groupSeatCounts.get(m.politicalGroup) ?? 0) + 1);
@@ -121,6 +127,8 @@ export class EuFeedStore extends EventEmitter {
 
     return {
       timestamp: this.lastUpdated,
+      rangeApplied,
+      totalAvailableNews: this.news.length,
       news: filteredNews,
       institutions: EU_INSTITUTIONS,
       meps: this.meps,
@@ -134,17 +142,21 @@ export class EuFeedStore extends EventEmitter {
     timestamp: string;
     eventId: string;
     highlightedItem: EuNewsItem | null;
+    wireFeed: EuNewsItem[];
     totalNews: number;
     liveSources: number;
     totalSources: number;
   } {
-    const item = this.news.length > 0 ? this.news[this.pulseCursor % this.news.length] : null;
-    this.pulseCursor = (this.pulseCursor + 1) % Math.max(1, this.news.length);
+    const geoTagged = this.news.filter((n) => n.countries.length > 0);
+    const pool = geoTagged.length > 0 ? geoTagged : this.news;
+    const item = pool.length > 0 ? pool[this.pulseCursor % pool.length] : null;
+    this.pulseCursor = (this.pulseCursor + 1) % Math.max(1, pool.length);
     const liveSources = this.sourceHealth.filter((s) => s.status === 'live').length;
     return {
       timestamp: new Date().toISOString(),
       eventId: `pulse-${Date.now()}`,
       highlightedItem: item,
+      wireFeed: this.news.slice(0, 15),
       totalNews: this.news.length,
       liveSources,
       totalSources: this.sourceHealth.length,

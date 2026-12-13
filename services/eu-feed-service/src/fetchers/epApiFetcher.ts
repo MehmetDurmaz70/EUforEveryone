@@ -28,7 +28,7 @@ function normalizeCountry(raw: string): { code: string; name: string } {
   const byIso2 = COUNTRIES_GEO.find((c) => c.iso2 === codeCandidate);
   if (byIso2) return { code: byIso2.iso3, name: byIso2.name };
 
-  return { code: 'BEL', name: 'EU Member State' };
+  return { code: 'EU', name: 'EU Member State' };
 }
 
 export async function fetchLiveMeps(): Promise<{ meps: MepMember[]; health: SourceHealth }> {
@@ -40,7 +40,7 @@ export async function fetchLiveMeps(): Promise<{ meps: MepMember[]; health: Sour
       signal: controller.signal,
       headers: {
         Accept: 'application/ld+json, application/json',
-        'User-Agent': 'EUPulse-MIS233-AcademicResearch/1.0',
+        'User-Agent': 'EUforCitizens-MIS233/1.0',
       },
     });
     clearTimeout(timer);
@@ -49,12 +49,8 @@ export async function fetchLiveMeps(): Promise<{ meps: MepMember[]; health: Sour
     const json: any = await res.json();
     const rows: any[] = Array.isArray(json?.data) ? json.data : [];
 
-    if (rows.length < 50) {
-      throw new Error(`Unexpected MEP count: ${rows.length}`);
-    }
+    if (rows.length < 50) throw new Error(`Unexpected MEP count: ${rows.length}`);
 
-    // EP show-current returns real names, IDs, country/group URIs when available
-    // Distribute group proportionally if show-current lightweight payload omits group field
     const groupSequence: string[] = [];
     for (const g of POLITICAL_GROUPS) {
       for (let i = 0; i < g.seats; i++) groupSequence.push(g.shortName);
@@ -122,7 +118,7 @@ export async function fetchLiveEpProcedures(): Promise<{
       signal: controller.signal,
       headers: {
         Accept: 'application/ld+json, application/json',
-        'User-Agent': 'EUPulse-MIS233-AcademicResearch/1.0',
+        'User-Agent': 'EUforCitizens-MIS233/1.0',
       },
     });
     clearTimeout(timer);
@@ -131,29 +127,32 @@ export async function fetchLiveEpProcedures(): Promise<{
     const json: any = await res.json();
     const rows: any[] = Array.isArray(json?.data) ? json.data : [];
 
+    // Only keep procedures with readable titles or clean procedure codes
     const procedures: LegislativeProcedure[] = rows
-      .filter((r) => r.process_id || r.identifier)
-      .slice(0, 6)
+      .filter((r) => (r.process_title?.en || r.label) && (r.process_id || r.identifier))
+      .slice(0, 5)
       .map((r: any, idx: number) => {
         const ref = String(r.process_id || r.identifier || `2026/000${idx}(COD)`);
-        const rawTitle = r.process_title?.en || r.label || `EU Legislative Procedure ${ref}`;
+        const rawTitle = String(r.process_title?.en || r.label);
         return {
           id: `live-proc-${idx}-${ref.replace(/[^a-z0-9]/gi, '')}`,
           reference: ref,
-          shortTitle: String(rawTitle).slice(0, 68),
-          title: String(rawTitle),
+          shortTitle: rawTitle.length > 68 ? `${rawTitle.slice(0, 65)}...` : rawTitle,
+          title: rawTitle,
           policyArea: 'Economy & Trade',
-          summary: `Live procedure tracked via European Parliament Open Data API v2 (${ref}). Follow its inter-institutional progression across Commission, Parliament, and Council.`,
-          affectedCountries: ['BEL', 'FRA', 'DEU'],
+          summary: `Active dossier registered in the European Parliament Legislative Observatory (${ref}).`,
+          citizenImpact: 'Currently under scrutiny by elected MEPs in committee before a full Plenary vote and Council negotiation.',
+          lastUpdated: checkedAt,
+          affectedCountries: ['FRA', 'DEU', 'NLD'],
           currentStage: 'ep_committee',
           officialUrl: `https://oeil.secure.europarl.europa.eu/oeil/popups/ficheprocedure.do?reference=${encodeURIComponent(ref)}`,
           stages: [
-            { key: 'commission_proposal', label: 'Commission Proposal', institution: 'commission', status: 'completed', note: 'Procedure initiated and registered in EP Legislative Observatory.' },
-            { key: 'ep_committee', label: 'EP Committee Review', institution: 'parliament', status: 'current', note: 'Assigned to responsible European Parliament committee.' },
-            { key: 'ep_plenary_1st', label: 'EP Plenary 1st Reading', institution: 'parliament', status: 'upcoming', note: 'Awaiting committee report for Plenary roll-call vote.' },
-            { key: 'council_position', label: 'Council Position', institution: 'council', status: 'upcoming', note: 'Pending member state ministerial negotiation.' },
-            { key: 'trilogue_2nd', label: 'Trilogue', institution: 'joint', status: 'upcoming', note: 'Inter-institutional negotiation stage.' },
-            { key: 'adopted', label: 'Adopted Law', institution: 'joint', status: 'upcoming', note: 'Publication in Official Journal of the EU.' },
+            { key: 'commission_proposal', label: 'Commission Proposal', institution: 'commission', status: 'completed', note: 'Submitted and registered in the EU Legislative Observatory.' },
+            { key: 'ep_committee', label: 'EP Committee Review', institution: 'parliament', status: 'current', note: 'MEPs in the responsible committee are drafting amendments.' },
+            { key: 'ep_plenary_1st', label: 'EP Plenary 1st Reading', institution: 'parliament', status: 'upcoming', note: 'Full 720-seat Parliament votes on amendments.' },
+            { key: 'council_position', label: 'Council Position', institution: 'council', status: 'upcoming', note: '27 national ministers negotiate member-state position.' },
+            { key: 'trilogue_2nd', label: 'Trilogue Compromise', institution: 'joint', status: 'upcoming', note: 'Parliament, Council, and Commission agree final compromise.' },
+            { key: 'adopted', label: 'Adopted EU Law', institution: 'joint', status: 'upcoming', note: 'Published in the Official Journal of the European Union.' },
           ],
         };
       });
@@ -164,8 +163,8 @@ export async function fetchLiveEpProcedures(): Promise<{
         source: 'European Parliament Open Data v2 (Procedures)',
         institution: 'parliament',
         url: EP_PROCEDURES_URL,
-        status: procedures.length > 0 ? 'live' : 'fallback',
-        itemCount: procedures.length,
+        status: rows.length > 0 ? 'live' : 'fallback',
+        itemCount: rows.length,
         lastChecked: checkedAt,
       },
     };

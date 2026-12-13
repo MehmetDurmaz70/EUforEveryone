@@ -24,7 +24,8 @@ During my **European Economics and Politics** coursework at **Utrecht University
 | Institution / Domain | Official Source | Data Provided |
 | :--- | :--- | :--- |
 | **European Commission** | `https://ec.europa.eu/commission/presscorner/api/rss?language=en` | Live press releases, proposals, trade & competition news |
-| **European Parliament** | `https://www.europarl.europa.eu/rss/doc/press-releases/en.xml` | Live plenary & committee news |
+| **European Parliament** | `https://www.europarl.europa.eu/rss/doc/press-releases/en.xml` + `press-releases-committees/en.xml` | Live plenary & committee (AFET/DEVE/ENVI) news |
+| **EU Global Aid (ECHO)** | `https://api.reliefweb.int/v1/reports` (ECHO filter) | Live EU humanitarian & Global Gateway operations across Africa, MENA, Asia & Latin America |
 | **European Parliament (MEPs)** | `https://data.europarl.europa.eu/api/v2/meps/show-current` | Official 10th Term MEP open dataset |
 | **European Parliament (Laws)** | `https://data.europarl.europa.eu/api/v2/procedures` | Official legislative procedure metadata |
 | **Council of the EU** | `https://www.consilium.europa.eu/en/rss/pressreleases.ashx` | Ministerial decisions, QMV mandates, summit conclusions |

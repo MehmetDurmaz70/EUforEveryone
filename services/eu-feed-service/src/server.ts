@@ -7,13 +7,33 @@ import { InstitutionId } from './types';
 
 const PORT = Number(process.env.PORT || 4000);
 const REFRESH_MS = Number(process.env.REFRESH_INTERVAL_MS || 180_000);
-const PULSE_MS = Number(process.env.WS_PULSE_INTERVAL_MS || 10_000);
+const PULSE_MS = Number(process.env.WS_PULSE_INTERVAL_MS || 6_000);
 
 const app = express();
 app.use(cors());
 app.use(express.json());
 
 const store = new EuFeedStore();
+
+function parseFilters(query: express.Request['query']) {
+  const instParam = typeof query.institutions === 'string' ? query.institutions : '';
+  const institutions = instParam
+    ? (instParam.split(',').filter(Boolean) as InstitutionId[])
+    : undefined;
+  const policyArea = typeof query.policyArea === 'string' ? query.policyArea : undefined;
+  const country = typeof query.country === 'string' ? query.country : undefined;
+  const fromMs = query.from ? Number(query.from) : undefined;
+  const toMs = query.to ? Number(query.to) : undefined;
+  const limit = query.limit ? Number(query.limit) : undefined;
+  return {
+    institutions,
+    policyArea,
+    country,
+    fromMs: Number.isFinite(fromMs) ? fromMs : undefined,
+    toMs: Number.isFinite(toMs) ? toMs : undefined,
+    limit: Number.isFinite(limit) ? limit : undefined,
+  };
+}
 
 app.get('/api/health', (_req, res) => {
   const snap = store.getSnapshot();
@@ -32,28 +52,17 @@ app.get('/api/health', (_req, res) => {
 });
 
 app.get('/api/snapshot', (req, res) => {
-  const instParam = typeof req.query.institutions === 'string' ? req.query.institutions : '';
-  const institutions = instParam
-    ? (instParam.split(',').filter(Boolean) as InstitutionId[])
-    : undefined;
-  const policyArea = typeof req.query.policyArea === 'string' ? req.query.policyArea : undefined;
-  const country = typeof req.query.country === 'string' ? req.query.country : undefined;
-  const limit = req.query.limit ? Number(req.query.limit) : undefined;
-
-  res.json(store.getSnapshot({ institutions, policyArea, country, limit }));
+  res.json(store.getSnapshot(parseFilters(req.query)));
 });
 
 app.get('/api/news', (req, res) => {
-  const instParam = typeof req.query.institutions === 'string' ? req.query.institutions : '';
-  const institutions = instParam
-    ? (instParam.split(',').filter(Boolean) as InstitutionId[])
-    : undefined;
-  const policyArea = typeof req.query.policyArea === 'string' ? req.query.policyArea : undefined;
-  const country = typeof req.query.country === 'string' ? req.query.country : undefined;
-  const limit = req.query.limit ? Number(req.query.limit) : undefined;
-
-  const snap = store.getSnapshot({ institutions, policyArea, country, limit });
-  res.json({ timestamp: snap.timestamp, items: snap.news, sourceHealth: snap.sourceHealth });
+  const snap = store.getSnapshot(parseFilters(req.query));
+  res.json({
+    timestamp: snap.timestamp,
+    totalAvailableNews: snap.totalAvailableNews,
+    items: snap.news,
+    sourceHealth: snap.sourceHealth,
+  });
 });
 
 app.get('/api/institutions', (_req, res) => {
@@ -72,32 +81,26 @@ app.get('/api/meps', (req, res) => {
   const country = typeof req.query.country === 'string' ? req.query.country.toUpperCase() : undefined;
 
   let meps = snap.meps;
-  if (group && group !== 'ALL') {
-    meps = meps.filter((m) => m.politicalGroup === group);
-  }
-  if (country && country !== 'ALL') {
-    meps = meps.filter((m) => m.countryCode === country);
-  }
-  res.json({
-    timestamp: snap.timestamp,
-    total: meps.length,
-    politicalGroups: snap.politicalGroups,
-    meps,
-  });
+  if (group && group !== 'ALL') meps = meps.filter((m) => m.politicalGroup === group);
+  if (country && country !== 'ALL') meps = meps.filter((m) => m.countryCode === country);
+  res.json({ timestamp: snap.timestamp, total: meps.length, politicalGroups: snap.politicalGroups, meps });
 });
 
 app.get('/api/procedures', (_req, res) => {
   const snap = store.getSnapshot();
-  res.json({
-    timestamp: snap.timestamp,
-    total: snap.procedures.length,
-    procedures: snap.procedures,
-  });
+  res.json({ timestamp: snap.timestamp, total: snap.procedures.length, procedures: snap.procedures });
 });
 
 app.post('/api/refresh', async (_req, res) => {
   const snap = await store.refreshAll();
-  res.json({ status: 'refreshed', timestamp: snap.timestamp, newsCount: snap.news.length });
+  const liveCount = snap.sourceHealth.filter((s) => s.status === 'live').length;
+  res.json({
+    status: 'refreshed',
+    timestamp: snap.timestamp,
+    newsCount: snap.news.length,
+    liveSources: liveCount,
+    totalSources: snap.sourceHealth.length,
+  });
 });
 
 const server = http.createServer(app);
@@ -116,13 +119,15 @@ wss.on('connection', (ws) => {
   ws.send(JSON.stringify({ type: 'snapshot', payload: store.getSnapshot() }));
   ws.send(JSON.stringify({ type: 'pulse', payload: store.nextLivePulse() }));
 
-  ws.on('message', (raw) => {
+  ws.on('message', async (raw) => {
     try {
       const msg = JSON.parse(String(raw));
       if (msg.type === 'ping') {
         ws.send(JSON.stringify({ type: 'pong', timestamp: new Date().toISOString() }));
       } else if (msg.type === 'request_snapshot') {
         ws.send(JSON.stringify({ type: 'snapshot', payload: store.getSnapshot() }));
+      } else if (msg.type === 'refresh') {
+        await store.refreshAll();
       }
     } catch {
       // ignore malformed frames
@@ -140,7 +145,6 @@ async function bootstrap(): Promise<void> {
     console.log(`[eu-feed-service] WebSocket endpoint: ws://0.0.0.0:${PORT}/ws`);
   });
 
-  // Initial live fetch from official EU RSS & Open Data endpoints
   await store.refreshAll();
   const health = store.getSnapshot().sourceHealth;
   console.log('[eu-feed-service] Initial source health:');

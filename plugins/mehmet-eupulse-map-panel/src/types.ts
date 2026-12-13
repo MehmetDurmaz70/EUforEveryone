@@ -10,6 +10,7 @@ export interface EuNewsItem {
   publishedAt: string;
   countries: string[];
   countryNames: string[];
+  region: string;
   policyArea: string;
   procedureRef?: string;
   isLiveFetched: boolean;
@@ -21,6 +22,10 @@ export interface PoliticalGroupInfo {
   fullName: string;
   color: string;
   ideology: string;
+  spectrumPos?: number;
+  citizenSummary?: string;
+  keyStances?: string[];
+  exampleParties?: string[];
   seats: number;
 }
 
@@ -51,6 +56,9 @@ export interface EuInstitution {
   countryCode: string;
   coordinates: [number, number];
   color: string;
+  plainEnglishTagline?: string;
+  whoSitsHere?: string;
+  citizenImpact?: string;
   roleSummary: string;
   olpRole: string;
   treatyBasis: string;
@@ -92,6 +100,8 @@ export interface LegislativeProcedure {
   shortTitle: string;
   policyArea: string;
   summary: string;
+  citizenImpact?: string;
+  lastUpdated?: string;
   affectedCountries: string[];
   currentStage: OlpStageKey;
   stages: OlpStage[];
@@ -109,7 +119,7 @@ export interface LegislativeProcedure {
 
 export interface SourceHealth {
   source: string;
-  institution: InstitutionId | 'votes';
+  institution: InstitutionId | 'votes' | 'global';
   url: string;
   status: 'live' | 'fallback';
   itemCount: number;
@@ -125,6 +135,10 @@ export interface MapPanelOptions {
   showAiBenchmark: boolean;
   accentColor: string;
 }
+
+export type MapCameraPreset = 'world' | 'europe' | 'africa' | 'mena' | 'asia' | 'americas';
+
+export type WorkspaceTab = 'map' | 'institutions' | 'laws' | 'guide';
 
 export type DrawerSelection =
   | { kind: 'country'; iso3: string; name: string }

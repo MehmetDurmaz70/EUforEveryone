@@ -29,9 +29,9 @@ jest.mock('@grafana/data', () => {
   };
 });
 
-import { buildDataFramesFromSnapshot } from './datasource';
+import { buildDataFramesFromSnapshot, filterSnapshot } from './datasource';
 
-describe('buildDataFramesFromSnapshot', () => {
+describe('EuPulse DataSource helpers', () => {
   test('converts EU Pulse snapshot into Grafana DataFrame with custom metadata', () => {
     const frames = buildDataFramesFromSnapshot(
       'A',
@@ -43,11 +43,12 @@ describe('buildDataFramesFromSnapshot', () => {
             institution: 'commission',
             institutionName: 'European Commission',
             title: 'AI Act enters new phase',
-            description: 'Compliance guidance published in Brussels.',
+            description: 'Compliance guidance published.',
             url: 'https://ec.europa.eu',
             publishedAt: '2026-12-13T09:00:00.000Z',
             countries: ['DEU', 'NLD'],
             countryNames: ['Germany', 'Netherlands'],
+            region: 'EU-27',
             policyArea: 'Digital & AI',
             procedureRef: '2021/0106(COD)',
             isLiveFetched: true,
@@ -67,5 +68,27 @@ describe('buildDataFramesFromSnapshot', () => {
     expect(frames[0].length).toBe(1);
     expect(frames[0].meta?.custom?.wsStatus).toBe('connected');
     expect(frames[0].meta?.custom?.meps).toHaveLength(1);
+  });
+
+  test('filters snapshot news accurately by Grafana time picker range [fromMs, toMs]', () => {
+    const now = Date.now();
+    const snap = {
+      timestamp: new Date(now).toISOString(),
+      news: [
+        { id: 'recent', institution: 'commission', publishedAt: new Date(now - 2 * 3_600_000).toISOString(), countries: ['TUR'] },
+        { id: 'old', institution: 'council', publishedAt: new Date(now - 200 * 86_400_000).toISOString(), countries: ['KEN'] },
+      ],
+      institutions: [],
+      meps: [],
+      politicalGroups: [],
+      procedures: [],
+      sourceHealth: [],
+    };
+
+    const last6h = filterSnapshot(snap, { refId: 'A' }, { fromMs: now - 6 * 3_600_000, toMs: now });
+    expect(last6h.news.map((n) => n.id)).toEqual(['recent']);
+
+    const last1y = filterSnapshot(snap, { refId: 'A' }, { fromMs: now - 365 * 86_400_000, toMs: now });
+    expect(last1y.news.map((n) => n.id)).toEqual(['recent', 'old']);
   });
 });

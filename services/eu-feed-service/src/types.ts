@@ -6,6 +6,7 @@ export type PolicyArea =
   | 'Climate & Energy'
   | 'Digital & AI'
   | 'Enlargement & Neighborhood'
+  | 'Global Aid & Development'
   | 'Rule of Law & Democracy'
   | 'Monetary Policy';
 
@@ -17,8 +18,9 @@ export interface EuNewsItem {
   description: string;
   url: string;
   publishedAt: string;
-  countries: string[]; // ISO Alpha-3 codes (e.g., 'TUR', 'UKR', 'DEU', 'USA')
+  countries: string[]; // ISO Alpha-3 codes (empty or specific countries, no fake BEL padding)
   countryNames: string[];
+  region: string; // Europe, Africa, MENA, Asia-Pacific, Americas, Global
   policyArea: PolicyArea;
   procedureRef?: string;
   isLiveFetched: boolean;
@@ -30,15 +32,19 @@ export interface PoliticalGroupInfo {
   fullName: string;
   color: string;
   ideology: string;
+  spectrumPos: number; // 1 (far-left) to 10 (far-right)
+  citizenSummary: string;
+  keyStances: string[];
+  exampleParties: string[];
   seats: number;
 }
 
 export interface MepMember {
   id: string;
   fullName: string;
-  countryCode: string; // ISO3
+  countryCode: string;
   countryName: string;
-  politicalGroup: string; // EPP, S&D, PfE, ECR, Renew, Greens/EFA, The Left, ESN, NI
+  politicalGroup: string;
   nationalParty?: string;
   committee?: string;
   role?: string;
@@ -58,8 +64,11 @@ export interface EuInstitution {
   shortName: string;
   city: string;
   countryCode: string;
-  coordinates: [number, number]; // [lon, lat]
+  coordinates: [number, number];
   color: string;
+  plainEnglishTagline: string;
+  whoSitsHere: string;
+  citizenImpact: string;
   roleSummary: string;
   olpRole: string;
   treatyBasis: string;
@@ -96,11 +105,13 @@ export interface GroupVoteBreakdown {
 
 export interface LegislativeProcedure {
   id: string;
-  reference: string; // e.g., 2021/0106(COD)
+  reference: string;
   title: string;
   shortTitle: string;
   policyArea: PolicyArea;
   summary: string;
+  citizenImpact: string;
+  lastUpdated: string;
   affectedCountries: string[];
   currentStage: OlpStageKey;
   stages: OlpStage[];
@@ -118,7 +129,7 @@ export interface LegislativeProcedure {
 
 export interface SourceHealth {
   source: string;
-  institution: InstitutionId | 'votes';
+  institution: InstitutionId | 'votes' | 'global';
   url: string;
   status: 'live' | 'fallback';
   itemCount: number;
@@ -128,6 +139,8 @@ export interface SourceHealth {
 
 export interface EuPulseSnapshot {
   timestamp: string;
+  rangeApplied?: { from: number; to: number };
+  totalAvailableNews: number;
   news: EuNewsItem[];
   institutions: EuInstitution[];
   meps: MepMember[];

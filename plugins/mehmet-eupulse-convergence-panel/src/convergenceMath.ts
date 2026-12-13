@@ -13,6 +13,9 @@ const STOP = new Set([
   'the', 'and', 'for', 'that', 'with', 'this', 'from', 'have', 'will', 'been', 'were',
   'they', 'their', 'about', 'into', 'over', 'more', 'also', 'which', 'under', 'after',
   'european', 'union', 'press', 'release', 'commission', 'parliament', 'council', 'member', 'states',
+  'across', 'support', 'policy', 'policies', 'belgium', 'brussels', 'strasbourg', 'frankfurt',
+  'official', 'bulletin', 'published', 'regarding', 'today', 'statement', 'report', 'reports',
+  'meeting', 'read', 'complete', 'source', 'link', 'open', 'text', 'context', 'president', 'ministers',
 ]);
 
 export function tokenize(text: string): string[] {
@@ -20,7 +23,19 @@ export function tokenize(text: string): string[] {
     .toLowerCase()
     .replace(/[^a-z0-9\s-]/g, ' ')
     .split(/\s+/)
-    .filter((w) => w.length >= 3 && !STOP.has(w));
+    .filter((w) => w.length >= 4 && !/^\d+$/.test(w) && !STOP.has(w));
+}
+
+function dedupeKeywords(words: string[], limit = 10): string[] {
+  const out: string[] = [];
+  for (const w of words) {
+    const stem = w.slice(0, 5);
+    if (!out.some((e) => e.startsWith(stem) || w.startsWith(e.slice(0, 5)))) {
+      out.push(w);
+    }
+    if (out.length >= limit) break;
+  }
+  return out;
 }
 
 export interface ConvergenceMetrics {
@@ -165,11 +180,11 @@ export function analyzeConvergence(news: SimpleNewsRow[]): ConvergenceMetrics {
       ? 'Moderate Alignment'
       : 'Institutional Silos';
 
-  const topSharedTerms = Array.from(df.entries())
+  const sharedCandidates = Array.from(df.entries())
     .filter(([, c]) => c >= 2)
     .sort((a, b) => b[1] - a[1])
-    .slice(0, 10)
     .map(([t]) => t);
+  const topSharedTerms = dedupeKeywords(sharedCandidates, 8);
 
   const countryMap = new Map<string, Set<InstitutionId>>();
   for (const row of news) {
@@ -184,7 +199,6 @@ export function analyzeConvergence(news: SimpleNewsRow[]): ConvergenceMetrics {
     .sort((a, b) => b.institutions.length - a.institutions.length)
     .slice(0, 8);
 
-  // Run lightweight corpus benchmark comparing TextRank vs TF-IDF across sample items
   const samples = news.slice(0, 12);
   const sampleDf = new Map<string, number>();
   for (const s of samples) {

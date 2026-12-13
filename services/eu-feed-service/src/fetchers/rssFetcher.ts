@@ -29,6 +29,12 @@ export const EU_RSS_FEEDS: FeedConfig[] = [
     url: 'https://www.europarl.europa.eu/rss/doc/press-releases/en.xml',
   },
   {
+    source: 'European Parliament Committees (AFET/DEVE/ENVI)',
+    institution: 'parliament',
+    institutionName: 'European Parliament (Committees)',
+    url: 'https://www.europarl.europa.eu/rss/doc/press-releases-committees/en.xml',
+  },
+  {
     source: 'Council of the EU Press Releases',
     institution: 'council',
     institutionName: 'Council of the EU',
@@ -96,20 +102,17 @@ async function fetchSingleFeed(feed: FeedConfig): Promise<{ items: EuNewsItem[];
     const res = await fetch(feed.url, {
       signal: controller.signal,
       headers: {
-        'User-Agent': 'EUPulse-MIS233-AcademicResearch/1.0 (+https://github.com)',
+        'User-Agent': 'EUforCitizens-MIS233-AcademicResearch/1.0 (+https://github.com/MehmetDurmaz70/EUforCitizens)',
         Accept: 'application/rss+xml, application/xml, text/xml, application/atom+xml, */*',
       },
     });
     clearTimeout(timer);
 
-    if (!res.ok) {
-      throw new Error(`HTTP ${res.status}`);
-    }
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
 
     const xml = await res.text();
     const doc = xmlParser.parse(xml);
 
-    // Support RSS 2.0, RDF (ECB uses RDF/RSS 1.0!), and Atom
     let rawItems: unknown[] = [];
     if (doc?.rss?.channel?.item) {
       rawItems = Array.isArray(doc.rss.channel.item) ? doc.rss.channel.item : [doc.rss.channel.item];
@@ -119,14 +122,19 @@ async function fetchSingleFeed(feed: FeedConfig): Promise<{ items: EuNewsItem[];
       rawItems = Array.isArray(doc.feed.entry) ? doc.feed.entry : [doc.feed.entry];
     }
 
-    const items: EuNewsItem[] = rawItems.slice(0, 18).map((entry: any, idx: number) => {
+    const items: EuNewsItem[] = rawItems.slice(0, 20).map((entry: any, idx: number) => {
       const title = asText(entry.title) || `${feed.institutionName} update`;
-      const description =
+      const rawDesc =
         asText(entry.description) ||
         asText(entry.summary) ||
         asText(entry['content:encoded']) ||
         asText(entry.content) ||
-        title;
+        '';
+      // Ensure description carries rich context if RSS description is empty or identical to title
+      const description =
+        rawDesc && rawDesc.toLowerCase() !== title.toLowerCase()
+          ? rawDesc
+          : `${feed.institutionName} published an official bulletin regarding "${title}". Open the official source link to read the complete EU text and legislative context.`;
       const url = asLink(entry.link) || asText(entry.guid) || feed.url;
       const publishedAt = parseDate(
         entry.pubDate || entry['dc:date'] || entry.published || entry.updated
@@ -139,20 +147,19 @@ async function fetchSingleFeed(feed: FeedConfig): Promise<{ items: EuNewsItem[];
         institution: feed.institution,
         institutionName: feed.institutionName,
         title,
-        description: description.slice(0, 650),
+        description: description.slice(0, 750),
         url,
         publishedAt,
         countries: geo.countries,
         countryNames: geo.countryNames,
+        region: geo.region,
         policyArea: geo.policyArea,
         procedureRef: geo.procedureRef,
         isLiveFetched: true,
       };
     });
 
-    if (items.length === 0) {
-      throw new Error('Parsed 0 items from feed');
-    }
+    if (items.length === 0) throw new Error('Parsed 0 items from feed');
 
     return {
       items,
@@ -183,7 +190,8 @@ async function fetchSingleFeed(feed: FeedConfig): Promise<{ items: EuNewsItem[];
 
 export async function fetchAllEuRssFeeds(): Promise<{ items: EuNewsItem[]; health: SourceHealth[] }> {
   const results = await Promise.all(EU_RSS_FEEDS.map(fetchSingleFeed));
-  const items = results.flatMap((r) => r.items);
-  const health = results.map((r) => r.health);
-  return { items, health };
+  return {
+    items: results.flatMap((r) => r.items),
+    health: results.map((r) => r.health),
+  };
 }

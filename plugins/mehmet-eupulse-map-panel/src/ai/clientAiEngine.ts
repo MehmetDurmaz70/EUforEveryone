@@ -6,7 +6,11 @@ const STOP_WORDS = new Set([
   'between', 'while', 'where', 'when', 'such', 'other', 'than', 'only', 'some', 'most',
   'each', 'both', 'through', 'during', 'before', 'should', 'could', 'would', 'against',
   'european', 'union', 'press', 'release', 'today', 'statement', 'commission', 'parliament',
-  'council', 'member', 'states', 'state', 'adopted', 'new', 'across', 'including',
+  'council', 'member', 'states', 'state', 'adopted', 'new', 'across', 'including', 'support',
+  'policy', 'policies', 'official', 'bulletin', 'published', 'regarding', 'brussels', 'strasbourg',
+  'frankfurt', 'belgium', 'report', 'reports', 'meeting', 'read', 'complete', 'source', 'link',
+  'open', 'text', 'context', 'president', 'ministers', 'agreed', 'held', 'first', 'second',
+  'years', 'year', 'month', 'months', 'march', 'april', 'december', 'january', 'february',
 ]);
 
 export function tokenize(text: string): string[] {
@@ -14,14 +18,14 @@ export function tokenize(text: string): string[] {
     .toLowerCase()
     .replace(/[^a-z0-9\s-]/g, ' ')
     .split(/\s+/)
-    .filter((w) => w.length >= 3 && !STOP_WORDS.has(w));
+    .filter((w) => w.length >= 4 && !/^\d+$/.test(w) && !STOP_WORDS.has(w));
 }
 
 export function splitSentences(text: string): string[] {
   const cleaned = text.replace(/\s+/g, ' ').trim();
   if (!cleaned) return [];
   const parts = cleaned.match(/[^.!?]+[.!?]+|[^.!?]+$/g) || [cleaned];
-  return parts.map((s) => s.trim()).filter((s) => s.length > 18);
+  return parts.map((s) => s.trim()).filter((s) => s.length > 22);
 }
 
 export interface SummaryResult {
@@ -32,34 +36,53 @@ export interface SummaryResult {
   compressionRatio: number;
 }
 
+function dedupeKeywords(words: string[], limit = 4): string[] {
+  const out: string[] = [];
+  for (const w of words) {
+    const stem = w.slice(0, 5);
+    if (!out.some((existing) => existing.startsWith(stem) || w.startsWith(existing.slice(0, 5)))) {
+      out.push(w);
+    }
+    if (out.length >= limit) break;
+  }
+  return out;
+}
+
 /**
  * Graph-based TextRank Extractive Summarizer (100% Client-Side)
- * Builds sentence similarity graph via normalized lexical overlap and runs 12 PageRank iterations.
  */
-export function summarizeTextRank(text: string, maxSentences = 2): SummaryResult {
+export function summarizeTextRank(text: string, maxSentences = 2, excludeTitle?: string): SummaryResult {
   const t0 = typeof performance !== 'undefined' ? performance.now() : Date.now();
-  const sentences = splitSentences(text);
+  const titleNorm = (excludeTitle || '').toLowerCase().trim();
+  const rawSentences = splitSentences(text);
+  // Avoid repeating the headline verbatim inside the summary
+  const sentences = rawSentences.filter((s) => {
+    const sn = s.toLowerCase().replace(/[.!?]+$/, '').trim();
+    return !titleNorm || (sn !== titleNorm && !titleNorm.includes(sn));
+  });
+  const working = sentences.length > 0 ? sentences : rawSentences;
 
-  if (sentences.length <= maxSentences) {
-    const tokens = tokenize(text);
-    const freq = new Map<string, number>();
-    for (const w of tokens) freq.set(w, (freq.get(w) ?? 0) + 1);
-    const keywords = Array.from(freq.entries())
-      .sort((a, b) => b[1] - a[1])
-      .slice(0, 4)
-      .map(([w]) => w);
+  const freq = new Map<string, number>();
+  for (const w of tokenize(text)) freq.set(w, (freq.get(w) ?? 0) + 1);
+  const topWords = Array.from(freq.entries())
+    .sort((a, b) => b[1] - a[1])
+    .map(([w]) => w);
+  const keywords = dedupeKeywords(topWords, 4);
+
+  if (working.length <= maxSentences) {
+    const summary = working.join(' ') || text.slice(0, 220);
     const t1 = typeof performance !== 'undefined' ? performance.now() : Date.now();
     return {
       method: 'textrank',
-      summary: sentences.join(' ') || text.slice(0, 180),
+      summary,
       keywords,
       latencyMs: Math.max(0.05, Number((t1 - t0).toFixed(2))),
-      compressionRatio: 1,
+      compressionRatio: Number((summary.length / Math.max(1, text.length)).toFixed(2)),
     };
   }
 
-  const tokenSets = sentences.map((s) => new Set(tokenize(s)));
-  const n = sentences.length;
+  const tokenSets = working.map((s) => new Set(tokenize(s)));
+  const n = working.length;
   const weights: number[][] = Array.from({ length: n }, () => Array(n).fill(0));
 
   for (let i = 0; i < n; i++) {
@@ -75,7 +98,6 @@ export function summarizeTextRank(text: string, maxSentences = 2): SummaryResult
     }
   }
 
-  // PageRank iteration (damping = 0.85)
   const damping = 0.85;
   let scores = Array(n).fill(1 / n);
   for (let iter = 0; iter < 12; iter++) {
@@ -92,7 +114,6 @@ export function summarizeTextRank(text: string, maxSentences = 2): SummaryResult
     scores = next;
   }
 
-  // Slight lead-sentence bias (standard for press releases)
   const rankedIndices = scores
     .map((score, idx) => ({ idx, score: score + (idx === 0 ? 0.08 : 0) }))
     .sort((a, b) => b.score - a.score)
@@ -100,15 +121,7 @@ export function summarizeTextRank(text: string, maxSentences = 2): SummaryResult
     .map((x) => x.idx)
     .sort((a, b) => a - b);
 
-  const summary = rankedIndices.map((i) => sentences[i]).join(' ');
-
-  const freq = new Map<string, number>();
-  for (const w of tokenize(text)) freq.set(w, (freq.get(w) ?? 0) + 1);
-  const keywords = Array.from(freq.entries())
-    .sort((a, b) => b[1] - a[1])
-    .slice(0, 4)
-    .map(([w]) => w);
-
+  const summary = rankedIndices.map((i) => working[i]).join(' ');
   const t1 = typeof performance !== 'undefined' ? performance.now() : Date.now();
   return {
     method: 'textrank',
@@ -121,21 +134,26 @@ export function summarizeTextRank(text: string, maxSentences = 2): SummaryResult
 
 /**
  * Corpus-Aware TF-IDF Extractive Summarizer (100% Client-Side)
- * Computes IDF across the full live EU news corpus and scores sentences by mean TF-IDF salience.
  */
 export function summarizeTfIdf(
   text: string,
   corpusTexts: string[],
-  maxSentences = 2
+  maxSentences = 2,
+  excludeTitle?: string
 ): SummaryResult {
   const t0 = typeof performance !== 'undefined' ? performance.now() : Date.now();
-  const sentences = splitSentences(text);
+  const titleNorm = (excludeTitle || '').toLowerCase().trim();
+  const rawSentences = splitSentences(text);
+  const sentences = rawSentences.filter((s) => {
+    const sn = s.toLowerCase().replace(/[.!?]+$/, '').trim();
+    return !titleNorm || (sn !== titleNorm && !titleNorm.includes(sn));
+  });
+  const working = sentences.length > 0 ? sentences : rawSentences;
 
   const docCount = Math.max(1, corpusTexts.length);
   const df = new Map<string, number>();
   for (const doc of corpusTexts) {
-    const uniq = new Set(tokenize(doc));
-    uniq.forEach((tok) => df.set(tok, (df.get(tok) ?? 0) + 1));
+    new Set(tokenize(doc)).forEach((tok) => df.set(tok, (df.get(tok) ?? 0) + 1));
   }
 
   const docTokens = tokenize(text);
@@ -148,23 +166,24 @@ export function summarizeTfIdf(
     tfidfMap.set(tok, (count / Math.max(1, docTokens.length)) * idf);
   });
 
-  const keywords = Array.from(tfidfMap.entries())
+  const rankedTerms = Array.from(tfidfMap.entries())
     .sort((a, b) => b[1] - a[1])
-    .slice(0, 4)
     .map(([w]) => w);
+  const keywords = dedupeKeywords(rankedTerms, 4);
 
-  if (sentences.length <= maxSentences) {
+  if (working.length <= maxSentences) {
+    const summary = working.join(' ') || text.slice(0, 220);
     const t1 = typeof performance !== 'undefined' ? performance.now() : Date.now();
     return {
       method: 'tfidf',
-      summary: sentences.join(' ') || text.slice(0, 180),
+      summary,
       keywords,
       latencyMs: Math.max(0.05, Number((t1 - t0).toFixed(2))),
-      compressionRatio: 1,
+      compressionRatio: Number((summary.length / Math.max(1, text.length)).toFixed(2)),
     };
   }
 
-  const scored = sentences.map((s, idx) => {
+  const scored = working.map((s, idx) => {
     const sTokens = tokenize(s);
     const sum = sTokens.reduce((acc, tok) => acc + (tfidfMap.get(tok) ?? 0), 0);
     const mean = sum / Math.max(1, sTokens.length);
@@ -177,7 +196,7 @@ export function summarizeTfIdf(
     .map((x) => x.idx)
     .sort((a, b) => a - b);
 
-  const summary = chosen.map((i) => sentences[i]).join(' ');
+  const summary = chosen.map((i) => working[i]).join(' ');
   const t1 = typeof performance !== 'undefined' ? performance.now() : Date.now();
 
   return {
@@ -191,18 +210,13 @@ export function summarizeTfIdf(
 
 export interface ConvergenceResult {
   institutions: InstitutionId[];
-  matrix: number[][]; // 4x4 cosine similarity [0..1]
-  overallIndex: number; // 0..100
+  matrix: number[][];
+  overallIndex: number;
   regime: 'High Convergence' | 'Moderate Alignment' | 'Institutional Silos';
   topSharedTerms: string[];
   overlapCountries: Array<{ iso3: string; institutions: InstitutionId[]; count: number }>;
 }
 
-/**
- * EU Institutional Convergence Index (Client-Side TF-IDF + Cosine Similarity)
- * Research question: Do EU institutions converge on the same geopolitical topics/regions simultaneously,
- * or operate in domain silos?
- */
 export function computeInstitutionalConvergence(news: EuNewsItem[]): ConvergenceResult {
   const institutions: InstitutionId[] = ['commission', 'parliament', 'council', 'ecb'];
   const docs = institutions.map((inst) => {
@@ -211,13 +225,10 @@ export function computeInstitutionalConvergence(news: EuNewsItem[]): Convergence
   });
 
   const tokenLists = docs.map(tokenize);
-  const vocab = new Set<string>();
   const df = new Map<string, number>();
 
   for (const list of tokenLists) {
-    const uniq = new Set(list);
-    uniq.forEach((tok) => {
-      vocab.add(tok);
+    new Set(list).forEach((tok) => {
       df.set(tok, (df.get(tok) ?? 0) + 1);
     });
   }
@@ -253,7 +264,6 @@ export function computeInstitutionalConvergence(news: EuNewsItem[]): Convergence
     institutions.map((__, j) => (i === j ? 1 : cosine(vectors[i], vectors[j])))
   );
 
-  // Mean off-diagonal cosine similarity scaled to 0..100
   let offSum = 0;
   let offCount = 0;
   for (let i = 0; i < institutions.length; i++) {
@@ -271,14 +281,12 @@ export function computeInstitutionalConvergence(news: EuNewsItem[]): Convergence
       ? 'Moderate Alignment'
       : 'Institutional Silos';
 
-  // Top shared terms present in >= 2 institutions
-  const sharedTerms = Array.from(df.entries())
+  const sharedCandidates = Array.from(df.entries())
     .filter(([, count]) => count >= 2)
     .sort((a, b) => b[1] - a[1])
-    .slice(0, 8)
     .map(([tok]) => tok);
+  const topSharedTerms = dedupeKeywords(sharedCandidates, 8);
 
-  // Countries where >= 2 institutions simultaneously publish news
   const countryInstMap = new Map<string, Set<InstitutionId>>();
   for (const item of news) {
     for (const iso3 of item.countries) {
@@ -297,7 +305,7 @@ export function computeInstitutionalConvergence(news: EuNewsItem[]): Convergence
     matrix,
     overallIndex,
     regime,
-    topSharedTerms: sharedTerms,
+    topSharedTerms,
     overlapCountries,
   };
 }

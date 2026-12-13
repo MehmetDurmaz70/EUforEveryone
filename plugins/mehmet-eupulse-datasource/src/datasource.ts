@@ -13,6 +13,7 @@ import { DEFAULT_QUERY, EuPulseDataSourceOptions, EuPulseQuery, InstitutionId } 
 
 export interface SnapshotResponse {
   timestamp: string;
+  totalAvailableNews?: number;
   news: any[];
   institutions: any[];
   meps: any[];
@@ -24,7 +25,14 @@ export interface SnapshotResponse {
 export function buildDataFramesFromSnapshot(
   refId: string,
   snapshot: SnapshotResponse,
-  wsMeta: { status: 'connected' | 'reconnecting' | 'polling' | 'error'; lastPulse?: any; error?: string }
+  wsMeta: {
+    status: 'connected' | 'reconnecting' | 'polling' | 'error';
+    apiUrl?: string;
+    rangeFrom?: number;
+    rangeTo?: number;
+    lastPulse?: any;
+    error?: string;
+  }
 ): DataFrame[] {
   const newsFrame = new MutableDataFrame({
     refId,
@@ -39,6 +47,7 @@ export function buildDataFramesFromSnapshot(
       { name: 'url', type: FieldType.string },
       { name: 'countries', type: FieldType.string },
       { name: 'countryNames', type: FieldType.string },
+      { name: 'region', type: FieldType.string },
       { name: 'policyArea', type: FieldType.string },
       { name: 'procedureRef', type: FieldType.string },
       { name: 'isLiveFetched', type: FieldType.boolean },
@@ -46,6 +55,10 @@ export function buildDataFramesFromSnapshot(
     meta: {
       custom: {
         timestamp: snapshot.timestamp,
+        totalAvailableNews: snapshot.totalAvailableNews ?? (snapshot.news || []).length,
+        apiUrl: wsMeta.apiUrl || 'http://localhost:4000',
+        rangeFrom: wsMeta.rangeFrom || null,
+        rangeTo: wsMeta.rangeTo || null,
         institutions: snapshot.institutions || [],
         meps: snapshot.meps || [],
         politicalGroups: snapshot.politicalGroups || [],
@@ -69,6 +82,7 @@ export function buildDataFramesFromSnapshot(
       url: String(item.url || ''),
       countries: Array.isArray(item.countries) ? item.countries.join(',') : '',
       countryNames: Array.isArray(item.countryNames) ? item.countryNames.join(', ') : '',
+      region: String(item.region || 'EU-Wide'),
       policyArea: String(item.policyArea || 'Economy & Trade'),
       procedureRef: String(item.procedureRef || ''),
       isLiveFetched: Boolean(item.isLiveFetched),
@@ -78,13 +92,26 @@ export function buildDataFramesFromSnapshot(
   return [newsFrame];
 }
 
-function filterSnapshot(snapshot: SnapshotResponse, query: EuPulseQuery): SnapshotResponse {
+export function filterSnapshot(
+  snapshot: SnapshotResponse,
+  query: EuPulseQuery,
+  range?: { fromMs?: number; toMs?: number }
+): SnapshotResponse {
   const instSet =
     query.institutions && query.institutions.length > 0
       ? new Set<InstitutionId>(query.institutions)
       : null;
 
   let filteredNews = snapshot.news || [];
+
+  // Respect Grafana's top-right Time Range picker!
+  if (range?.fromMs && range?.toMs && range.toMs > range.fromMs) {
+    filteredNews = filteredNews.filter((n) => {
+      const ts = new Date(n.publishedAt).getTime();
+      return ts >= range.fromMs! && ts <= range.toMs!;
+    });
+  }
+
   if (instSet) {
     filteredNews = filteredNews.filter((n) => instSet.has(n.institution));
   }
@@ -99,7 +126,11 @@ function filterSnapshot(snapshot: SnapshotResponse, query: EuPulseQuery): Snapsh
     filteredNews = filteredNews.slice(0, query.limit);
   }
 
-  return { ...snapshot, news: filteredNews };
+  return {
+    ...snapshot,
+    totalAvailableNews: snapshot.totalAvailableNews ?? (snapshot.news || []).length,
+    news: filteredNews,
+  };
 }
 
 export class EuPulseDataSource extends DataSourceApi<EuPulseQuery, EuPulseDataSourceOptions> {
@@ -114,7 +145,10 @@ export class EuPulseDataSource extends DataSourceApi<EuPulseQuery, EuPulseDataSo
     this.enableWebSocket = instanceSettings.jsonData?.enableWebSocket ?? true;
   }
 
-  private async fetchSnapshot(query: EuPulseQuery): Promise<SnapshotResponse> {
+  private async fetchSnapshot(
+    query: EuPulseQuery,
+    range?: { fromMs?: number; toMs?: number }
+  ): Promise<SnapshotResponse> {
     const params = new URLSearchParams();
     if (query.institutions && query.institutions.length > 0) {
       params.set('institutions', query.institutions.join(','));
@@ -125,23 +159,36 @@ export class EuPulseDataSource extends DataSourceApi<EuPulseQuery, EuPulseDataSo
     if (query.country && query.country.trim() && query.country.toUpperCase() !== 'ALL') {
       params.set('country', query.country.trim().toUpperCase());
     }
+    if (range?.fromMs && range?.toMs) {
+      params.set('from', String(range.fromMs));
+      params.set('to', String(range.toMs));
+    }
     if (query.limit && query.limit > 0) {
       params.set('limit', String(query.limit));
     }
+    // Cache-busting timestamp so Grafana Refresh always gets fresh server response
+    params.set('_t', String(Date.now()));
 
-    const res = await fetch(`${this.apiUrl}/api/snapshot?${params.toString()}`);
+    const res = await fetch(`${this.apiUrl}/api/snapshot?${params.toString()}`, {
+      cache: 'no-store',
+    });
     if (!res.ok) {
       throw new Error(`EU Feed Service responded with HTTP ${res.status}`);
     }
     return (await res.json()) as SnapshotResponse;
   }
 
-  query(options: DataQueryRequest<EuPulseQuery>): ReturnType<DataSourceApi<EuPulseQuery, EuPulseDataSourceOptions>['query']> {
+  query(
+    options: DataQueryRequest<EuPulseQuery>
+  ): ReturnType<DataSourceApi<EuPulseQuery, EuPulseDataSourceOptions>['query']> {
     const target: EuPulseQuery = {
       ...DEFAULT_QUERY,
       ...(options.targets[0] || { refId: 'A' }),
     };
     const shouldStream = this.enableWebSocket && (target.useWebSocket ?? true);
+    const fromMs = options.range?.from?.valueOf();
+    const toMs = options.range?.to?.valueOf();
+    const activeRange = fromMs && toMs ? { fromMs, toMs } : undefined;
 
     return new Observable<DataQueryResponse>((subscriber) => {
       let ws: WebSocket | null = null;
@@ -150,12 +197,18 @@ export class EuPulseDataSource extends DataSourceApi<EuPulseQuery, EuPulseDataSo
       let latestSnapshot: SnapshotResponse | null = null;
       let lastPulse: any = null;
 
-      const emitFrames = (status: 'connected' | 'reconnecting' | 'polling' | 'error', errorMsg?: string) => {
+      const emitFrames = (
+        status: 'connected' | 'reconnecting' | 'polling' | 'error',
+        errorMsg?: string
+      ) => {
         if (closed || !latestSnapshot) return;
-        const filtered = filterSnapshot(latestSnapshot, target);
+        const filtered = filterSnapshot(latestSnapshot, target, activeRange);
         subscriber.next({
           data: buildDataFramesFromSnapshot(target.refId, filtered, {
             status,
+            apiUrl: this.apiUrl,
+            rangeFrom: fromMs,
+            rangeTo: toMs,
             lastPulse,
             error: errorMsg,
           }),
@@ -163,8 +216,8 @@ export class EuPulseDataSource extends DataSourceApi<EuPulseQuery, EuPulseDataSo
         });
       };
 
-      // 1. Immediate REST fetch so panels paint instantly
-      this.fetchSnapshot(target)
+      // 1. Immediate REST fetch with active Grafana [from, to] range
+      this.fetchSnapshot(target, activeRange)
         .then((snap) => {
           latestSnapshot = snap;
           emitFrames(shouldStream ? 'reconnecting' : 'polling');
@@ -186,7 +239,7 @@ export class EuPulseDataSource extends DataSourceApi<EuPulseQuery, EuPulseDataSo
                 procedures: [],
                 sourceHealth: [],
               },
-              { status: 'error', error: msg }
+              { status: 'error', apiUrl: this.apiUrl, rangeFrom: fromMs, rangeTo: toMs, error: msg }
             ),
             error: { message: `EU Pulse Feed Service unreachable (${this.apiUrl}): ${msg}` },
             state: LoadingState.Error,
@@ -196,7 +249,7 @@ export class EuPulseDataSource extends DataSourceApi<EuPulseQuery, EuPulseDataSo
           }
         });
 
-      // 2. Live WebSocket stream when enabled
+      // 2. Live WebSocket stream filtered by the active Grafana time window
       const connectWs = () => {
         if (closed || !shouldStream || typeof WebSocket === 'undefined') return;
         try {
@@ -215,7 +268,7 @@ export class EuPulseDataSource extends DataSourceApi<EuPulseQuery, EuPulseDataSo
                 emitFrames('connected');
               }
             } catch {
-              // ignore non-JSON frames
+              // ignore malformed frames
             }
           };
           ws.onerror = () => {
@@ -248,7 +301,7 @@ export class EuPulseDataSource extends DataSourceApi<EuPulseQuery, EuPulseDataSo
 
   async testDatasource() {
     try {
-      const res = await fetch(`${this.apiUrl}/api/health`);
+      const res = await fetch(`${this.apiUrl}/api/health`, { cache: 'no-store' });
       if (!res.ok) {
         return {
           status: 'error',
@@ -258,7 +311,7 @@ export class EuPulseDataSource extends DataSourceApi<EuPulseQuery, EuPulseDataSo
       const health = await res.json();
       return {
         status: 'success',
-        message: `Connected to EU Pulse Feed Service — ${health.newsCount} news items, ${health.mepCount} MEPs, ${health.procedureCount} legislative procedures (${health.liveSources}/${health.totalSources} official EU sources live).`,
+        message: `Connected — ${health.newsCount} global EU bulletins, ${health.mepCount} MEPs, ${health.procedureCount} laws (${health.liveSources}/${health.totalSources} official EU sources live).`,
       };
     } catch (err) {
       return {
