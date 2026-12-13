@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { PanelProps } from '@grafana/data';
 import { COUNTRY_META_LIST, INSTITUTION_LABELS } from '../data/countryLookup';
 import { EuTermId, resolveEuTermDates } from '../data/euTerms';
@@ -102,6 +102,78 @@ export const EuPulseMapPanel: React.FC<Props> = ({ options, data, width, height,
   const [sortOrder, setSortOrder] = useState<'desc' | 'asc'>('desc');
   const [knownArchiveTotals, setKnownArchiveTotals] = useState<Record<string, number>>({});
   const [refreshing, setRefreshing] = useState(false);
+  const rootRef = useRef<HTMLDivElement | null>(null);
+  const [viewportHeight, setViewportHeight] = useState<number | null>(null);
+
+  // Lock the outer Grafana page scrollbar & dynamically fit 100% of ANY screen/scaling cleanly!
+  useEffect(() => {
+    const saved: Array<{ el: HTMLElement; overflowY: string; height: string; minHeight: string; maxHeight: string }> = [];
+
+    const fitToViewport = () => {
+      const node = rootRef.current;
+      if (!node) return;
+      const top = Math.max(40, Math.round(node.getBoundingClientRect().top));
+      const avail = Math.max(420, Math.floor(window.innerHeight - top - 8));
+      setViewportHeight(avail);
+
+      // Resize Grafana panel wrapper + lock outer dashboard scrollbar so zero outer vertical scrollbar ever appears
+      let el: HTMLElement | null = node.parentElement;
+      let depth = 0;
+      while (el && depth < 14) {
+        const cls = typeof el.className === 'string' ? el.className : '';
+        const isGridItem = cls.includes('react-grid-item');
+        const isGridLayout = cls.includes('react-grid-layout');
+        const isScrollWrap =
+          cls.includes('scrollbar-view') ||
+          el.tagName === 'MAIN' ||
+          el.tagName === 'BODY' ||
+          el.tagName === 'HTML' ||
+          getComputedStyle(el).overflowY === 'auto' ||
+          getComputedStyle(el).overflowY === 'scroll';
+
+        if (isGridItem || isGridLayout || isScrollWrap) {
+          if (!saved.some((s) => s.el === el)) {
+            saved.push({
+              el,
+              overflowY: el.style.overflowY,
+              height: el.style.height,
+              minHeight: el.style.minHeight,
+              maxHeight: el.style.maxHeight,
+            });
+          }
+          if (isGridItem || isGridLayout) {
+            el.style.height = `${avail}px`;
+            el.style.minHeight = `${avail}px`;
+            el.style.maxHeight = `${avail}px`;
+          }
+          if (isScrollWrap) {
+            el.style.overflowY = 'hidden';
+          }
+        }
+        el = el.parentElement;
+        depth++;
+      }
+    };
+
+    fitToViewport();
+    const t1 = window.setTimeout(fitToViewport, 150);
+    const t2 = window.setTimeout(fitToViewport, 600);
+    window.addEventListener('resize', fitToViewport);
+
+    return () => {
+      window.clearTimeout(t1);
+      window.clearTimeout(t2);
+      window.removeEventListener('resize', fitToViewport);
+      for (const s of saved) {
+        s.el.style.overflowY = s.overflowY;
+        s.el.style.height = s.height;
+        s.el.style.minHeight = s.minHeight;
+        s.el.style.maxHeight = s.maxHeight;
+      }
+    };
+  }, []);
+
+  const effectiveHeight = viewportHeight ?? height;
 
   const { fromDate: activeFromDate, toDate: activeToDate } = useMemo(
     () => resolveEuTermDates(termId, customFrom, customTo),
@@ -282,10 +354,11 @@ export const EuPulseMapPanel: React.FC<Props> = ({ options, data, width, height,
 
   return (
     <div
+      ref={rootRef}
       style={{
         position: 'relative',
         width,
-        height,
+        height: effectiveHeight,
         overflow: 'hidden',
         borderRadius: 4,
         border: `1px solid ${DW_COLORS.border}`,
@@ -472,7 +545,7 @@ export const EuPulseMapPanel: React.FC<Props> = ({ options, data, width, height,
           <div style={{ position: 'absolute', top: 50, left: 0, right: 0, bottom: 0 }}>
             <WorldMapCanvas
               width={width}
-              height={Math.max(200, height - 50)}
+              height={Math.max(200, effectiveHeight - 50)}
               news={filteredNews}
               institutions={institutions}
               cameraPreset={cameraPreset}
