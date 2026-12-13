@@ -53,7 +53,7 @@ export class EuFeedStore extends EventEmitter {
         return true;
       })
       .sort((a, b) => new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime())
-      .slice(0, 140);
+      .slice(0, 300);
 
     if (mepsRes.meps.length >= 100) {
       this.meps = mepsRes.meps;

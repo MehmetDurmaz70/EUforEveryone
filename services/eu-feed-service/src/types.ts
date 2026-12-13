@@ -48,6 +48,8 @@ export interface MepMember {
   nationalParty?: string;
   committee?: string;
   role?: string;
+  bio?: string;
+  profileUrl?: string;
 }
 
 export interface InstitutionMember {
@@ -56,6 +58,7 @@ export interface InstitutionMember {
   countryName: string;
   role: string;
   partyFamily: string;
+  bio?: string;
 }
 
 export interface EuInstitution {

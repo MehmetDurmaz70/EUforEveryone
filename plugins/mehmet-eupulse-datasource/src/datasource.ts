@@ -211,7 +211,7 @@ export class EuPulseDataSource extends DataSourceApi<EuPulseQuery, EuPulseDataSo
             apiUrl: this.apiUrl,
             rangeFrom: fromMs,
             rangeTo: toMs,
-            allNewsBaseline: (latestSnapshot.news || []).slice(0, 60),
+            allNewsBaseline: (latestSnapshot.news || []).slice(0, 260),
             lastPulse,
             error: errorMsg,
           }),

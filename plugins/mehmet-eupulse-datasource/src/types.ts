@@ -21,7 +21,7 @@ export const DEFAULT_QUERY: Partial<EuPulseQuery> = {
   policyArea: 'All',
   country: 'ALL',
   useWebSocket: true,
-  limit: 120,
+  limit: 300,
 };
 
 export const POLICY_AREAS: string[] = [

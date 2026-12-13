@@ -14,6 +14,7 @@ import {
   PoliticalGroupInfo,
   WorkspaceTab,
 } from '../types';
+import { EuFlagSvg } from './EuBranding';
 import { EuCitizenGuide } from './EuCitizenGuide';
 import { InstitutionsHub } from './InstitutionsHub';
 import { LeftLawRoadmapDrawer } from './LeftLawRoadmapDrawer';
@@ -253,8 +254,14 @@ export const EuPulseMapPanel: React.FC<Props> = ({ options, data, width, height 
           zIndex: 20,
         }}
       >
-        {/* Left: 4 Primary Citizen Tabs */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+        {/* Left: Official EU Flag Brand + 4 Primary Citizen Tabs */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6, paddingRight: 8, borderRight: '1px solid #263042' }}>
+            <EuFlagSvg width={24} height={16} />
+            <span style={{ fontSize: 12.5, fontWeight: 800, color: '#F8FAFC', letterSpacing: '0.02em', whiteSpace: 'nowrap' }}>
+              EUforCitizens
+            </span>
+          </div>
           {(
             [
               { id: 'map', label: 'Global Map' },

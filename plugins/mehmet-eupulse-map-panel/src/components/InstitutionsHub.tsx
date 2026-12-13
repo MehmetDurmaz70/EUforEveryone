@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { EuInstitution, InstitutionId, MepMember, PoliticalGroupInfo } from '../types';
+import { InstitutionEmblemSvg } from './EuBranding';
 import { ParliamentHemicycle } from './ParliamentHemicycle';
 
 interface Props {
@@ -57,8 +58,11 @@ export const InstitutionsHub: React.FC<Props> = ({
                 color: '#F8FAFC',
               }}
             >
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <strong style={{ fontSize: 13 }}>{item.name}</strong>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
+                  <InstitutionEmblemSvg id={item.id} size={22} />
+                  <strong style={{ fontSize: 13 }}>{item.name}</strong>
+                </div>
                 <span style={{ fontSize: 10, fontFamily: 'monospace', color: '#94A3B8' }}>{item.city}</span>
               </div>
               <div style={{ fontSize: 11, color: '#CBD5E1', marginTop: 4, lineHeight: 1.38 }}>
@@ -94,6 +98,7 @@ export const InstitutionsHub: React.FC<Props> = ({
             <ParliamentHemicycle
               meps={meps}
               politicalGroups={politicalGroups}
+              onSelectGroupExternal={setSelectedGroupId}
               onSelectCountry={onSelectCountry}
             />
           </div>
@@ -283,6 +288,11 @@ export const InstitutionsHub: React.FC<Props> = ({
                       <span style={{ fontSize: 9.5, fontFamily: 'monospace', color: '#60A5FA' }}>{m.partyFamily}</span>
                     </div>
                     <div style={{ fontSize: 11, color: '#94A3B8', marginTop: 3 }}>{m.role}</div>
+                    {m.bio && (
+                      <div style={{ fontSize: 10.5, color: '#CBD5E1', marginTop: 5, lineHeight: 1.42 }}>
+                        {m.bio}
+                      </div>
+                    )}
                     <button
                       type="button"
                       onClick={() => onSelectCountry(m.countryCode, m.countryName)}

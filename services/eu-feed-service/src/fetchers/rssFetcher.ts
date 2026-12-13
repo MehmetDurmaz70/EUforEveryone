@@ -127,7 +127,7 @@ async function fetchSingleFeed(feed: FeedConfig): Promise<{ items: EuNewsItem[];
       rawItems = Array.isArray(doc.feed.entry) ? doc.feed.entry : [doc.feed.entry];
     }
 
-    const items: EuNewsItem[] = rawItems.slice(0, 20).map((entry: any, idx: number) => {
+    const items: EuNewsItem[] = rawItems.slice(0, 35).map((entry: any, idx: number) => {
       const title = asText(entry.title) || `${feed.institutionName} update`;
       const rawDesc =
         asText(entry.description) ||

@@ -38,7 +38,27 @@ const CATEGORIES = [
   'Monetary Policy',
 ];
 
-const REGIONS = ['All Regions', 'EU-27', 'Europe & Neighborhood', 'Africa', 'MENA', 'Asia-Pacific', 'Americas', 'EU-Wide'];
+const REGIONS = [
+  'All Regions',
+  'EU-27',
+  'Europe & Neighborhood',
+  'Africa',
+  'MENA',
+  'Asia-Pacific',
+  'Americas',
+  'EU-Wide',
+];
+
+const YEAR_OPTIONS = ['Grafana Range', 'All (2021–2026)', '2026', '2025', '2024', '2023', '2022', '2021'];
+
+function normalizeSearch(raw: string): string {
+  return (raw || '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/ı/g, 'i')
+    .replace(/turkey/g, 'turkiye');
+}
 
 function parseWireItems(frame: any): WireItem[] {
   if (!frame || !Array.isArray(frame.fields)) return [];
@@ -79,6 +99,24 @@ function parseWireItems(frame: any): WireItem[] {
   return items;
 }
 
+function parseArchiveBaseline(raw: any[]): WireItem[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.map((item, idx) => ({
+    id: String(item.id || `b-${idx}`),
+    institution: String(item.institution || 'commission'),
+    institutionName: String(item.institutionName || ''),
+    title: String(item.title || ''),
+    description: String(item.description || ''),
+    url: String(item.url || ''),
+    publishedAt: new Date(item.publishedAt || Date.now()).getTime(),
+    countries: Array.isArray(item.countries) ? item.countries : [],
+    countryNames: Array.isArray(item.countryNames) ? item.countryNames : [],
+    region: String(item.region || 'EU-Wide'),
+    policyArea: String(item.policyArea || 'Economy & Trade'),
+    procedureRef: item.procedureRef ? String(item.procedureRef) : undefined,
+  }));
+}
+
 export const TimelinePanel: React.FC<PanelProps<TimelinePanelOptions>> = ({
   options,
   data,
@@ -87,27 +125,51 @@ export const TimelinePanel: React.FC<PanelProps<TimelinePanelOptions>> = ({
 }) => {
   const [category, setCategory] = useState<string>('All');
   const [region, setRegion] = useState<string>('All Regions');
+  const [yearScope, setYearScope] = useState<string>('All (2021–2026)');
   const [search, setSearch] = useState<string>('');
   const [expandedId, setExpandedId] = useState<string | null>(null);
 
   const frame = data.series?.[0];
-  const rawItems = useMemo(() => parseWireItems(frame), [frame]);
+  const customMeta: any = frame?.meta?.custom || {};
+  const rangeItems = useMemo(() => parseWireItems(frame), [frame]);
+  const fullArchiveItems = useMemo(
+    () => parseArchiveBaseline(customMeta.allNewsBaseline || []),
+    [customMeta.allNewsBaseline]
+  );
+
+  // Pick dataset based on Year Scope (so users can travel effortlessly back to 2025, 2024, 2023, 2022, 2021!)
+  const scopedItems = useMemo(() => {
+    if (yearScope === 'Grafana Range') return rangeItems;
+    const pool = fullArchiveItems.length >= rangeItems.length ? fullArchiveItems : rangeItems;
+    if (yearScope === 'All (2021–2026)') return pool;
+    const targetYear = Number(yearScope);
+    return pool.filter((item) => new Date(item.publishedAt).getFullYear() === targetYear);
+  }, [yearScope, rangeItems, fullArchiveItems]);
+
+  // Compute live counts per category so every button clearly shows its active count!
+  const categoryCounts = useMemo(() => {
+    const counts = new Map<string, number>();
+    counts.set('All', scopedItems.length);
+    for (const item of scopedItems) {
+      counts.set(item.policyArea, (counts.get(item.policyArea) ?? 0) + 1);
+    }
+    return counts;
+  }, [scopedItems]);
 
   const filtered = useMemo(() => {
-    return rawItems.filter((item) => {
+    const qNorm = normalizeSearch(search.trim());
+    return scopedItems.filter((item) => {
       if (category !== 'All' && item.policyArea !== category) return false;
       if (region !== 'All Regions' && item.region !== region) return false;
-      if (search.trim()) {
-        const q = search.toLowerCase();
-        return (
-          item.title.toLowerCase().includes(q) ||
-          item.description.toLowerCase().includes(q) ||
-          item.countryNames.some((c) => c.toLowerCase().includes(q))
+      if (qNorm) {
+        const hay = normalizeSearch(
+          `${item.title} ${item.description} ${item.countryNames.join(' ')} ${item.countries.join(' ')} ${item.region} ${item.policyArea}`
         );
+        return hay.includes(qNorm);
       }
       return true;
     });
-  }, [rawItems, category, region, search]);
+  }, [scopedItems, category, region, search]);
 
   const buckets = useMemo(() => groupChronologicallyByDay(filtered), [filtered]);
 
@@ -124,102 +186,183 @@ export const TimelinePanel: React.FC<PanelProps<TimelinePanelOptions>> = ({
         overflow: 'hidden',
       }}
     >
-      {/* Sondakika-style Category Strip */}
+      {/* Top Bar: Year Travel + Region + Accent-Insensitive Search */}
       <div
         style={{
           background: '#11161F',
           borderBottom: '1px solid #263042',
           padding: '8px 14px',
           display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: 10,
-          flexWrap: 'wrap',
+          flexDirection: 'column',
+          gap: 8,
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap' }}>
-          <span
-            style={{
-              fontSize: 10,
-              fontWeight: 800,
-              padding: '3px 7px',
-              borderRadius: 4,
-              background: '#DC2626',
-              color: '#FFFFFF',
-              letterSpacing: '0.05em',
-              marginRight: 4,
-            }}
-          >
-            LIVE CHRONOLOGY
-          </span>
-          {CATEGORIES.map((cat) => (
-            <button
-              key={cat}
-              type="button"
-              onClick={() => setCategory(cat)}
+        {/* Row 1: EU Flag + Live Badge + Multi-Year Archive Switcher + Region & Search */}
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+            {/* Mini 12-star EU Flag */}
+            <svg width="21" height="14" viewBox="0 0 90 60" style={{ borderRadius: 2, flexShrink: 0 }}>
+              <rect width="90" height="60" fill="#003399" />
+              {Array.from({ length: 12 }, (_, i) => {
+                const a = (-Math.PI / 2) + (i * 2 * Math.PI) / 12;
+                return <circle key={i} cx={45 + 18 * Math.cos(a)} cy={30 + 18 * Math.sin(a)} r={2.6} fill="#FFCC00" />;
+              })}
+            </svg>
+            <span
               style={{
-                padding: '4px 8px',
-                fontSize: 11,
-                fontWeight: category === cat ? 700 : 500,
+                fontSize: 10,
+                fontWeight: 800,
+                padding: '3px 7px',
                 borderRadius: 4,
-                border: category === cat ? '1px solid #3B82F6' : '1px solid transparent',
-                background: category === cat ? '#1D4ED8' : 'transparent',
-                color: category === cat ? '#FFFFFF' : '#CBD5E1',
+                background: '#DC2626',
+                color: '#FFFFFF',
+                letterSpacing: '0.05em',
+              }}
+            >
+              LIVE CHRONOLOGY
+            </span>
+
+            {/* Multi-Year Quick Travel Buttons (2026 down to 2021!) */}
+            <div style={{ display: 'flex', alignItems: 'center', gap: 3, flexWrap: 'wrap', marginLeft: 4 }}>
+              {YEAR_OPTIONS.map((yr) => {
+                const active = yearScope === yr;
+                return (
+                  <button
+                    key={yr}
+                    type="button"
+                    onClick={() => setYearScope(yr)}
+                    style={{
+                      padding: '3px 8px',
+                      fontSize: 10.5,
+                      fontWeight: 700,
+                      borderRadius: 4,
+                      cursor: 'pointer',
+                      border: active ? '1px solid #3B82F6' : '1px solid #2A3444',
+                      background: active ? '#1D4ED8' : '#141A24',
+                      color: active ? '#FFFFFF' : '#CBD5E1',
+                    }}
+                  >
+                    {yr}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <select
+              value={region}
+              onChange={(e) => setRegion(e.target.value)}
+              aria-label="Filter by region"
+              style={{
+                minWidth: 155,
+                fontSize: 11.5,
+                padding: '5px 8px',
+                borderRadius: 5,
+                background: '#141A24',
+                border: '1px solid #334155',
+                color: '#F8FAFC',
                 cursor: 'pointer',
               }}
             >
-              {cat === 'All' ? `All (${rawItems.length})` : cat}
-            </button>
-          ))}
+              {REGIONS.map((r) => (
+                <option key={r} value={r} style={{ background: '#141A24', color: '#F8FAFC' }}>
+                  Region: {r}
+                </option>
+              ))}
+            </select>
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search Türkiye, Africa, AI, ECB..."
+              style={{
+                width: 210,
+                fontSize: 11.5,
+                padding: '5px 9px',
+                borderRadius: 5,
+                background: '#141A24',
+                border: '1px solid #334155',
+                color: '#F8FAFC',
+              }}
+            />
+          </div>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-          <select
-            value={region}
-            onChange={(e) => setRegion(e.target.value)}
-            style={{
-              fontSize: 11,
-              padding: '4px 8px',
-              borderRadius: 4,
-              background: '#0E131B',
-              border: '1px solid #334155',
-              color: '#E2E8F0',
-            }}
-          >
-            {REGIONS.map((r) => (
-              <option key={r} value={r}>
-                {r}
-              </option>
-            ))}
-          </select>
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Filter reports..."
-            style={{
-              width: 155,
-              fontSize: 11,
-              padding: '4px 8px',
-              borderRadius: 4,
-              background: '#0E131B',
-              border: '1px solid #334155',
-              color: '#F8FAFC',
-            }}
-          />
+        {/* Row 2: Clearly Visible Interactive Category Filter Pills with Counts */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap' }}>
+          {CATEGORIES.map((cat) => {
+            const count = categoryCounts.get(cat) ?? 0;
+            const active = category === cat;
+            return (
+              <button
+                key={cat}
+                type="button"
+                onClick={() => setCategory(cat)}
+                style={{
+                  padding: '4px 9px',
+                  fontSize: 11,
+                  fontWeight: active ? 700 : 600,
+                  borderRadius: 5,
+                  border: active ? '1px solid #3B82F6' : '1px solid #2A3444',
+                  background: active ? '#2563EB' : '#141A24',
+                  color: active ? '#FFFFFF' : count > 0 ? '#E2E8F0' : '#64748B',
+                  cursor: 'pointer',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 5,
+                }}
+              >
+                <span>{cat}</span>
+                <span
+                  style={{
+                    fontSize: 9.5,
+                    fontFamily: 'monospace',
+                    padding: '0 4px',
+                    borderRadius: 3,
+                    background: active ? 'rgba(255,255,255,0.2)' : '#0E131B',
+                    color: active ? '#FFFFFF' : '#94A3B8',
+                  }}
+                >
+                  {count}
+                </span>
+              </button>
+            );
+          })}
         </div>
       </div>
 
       {/* Scrollable Hour-by-Hour / Day-by-Day Chronological Grid */}
       <div style={{ flex: 1, overflowY: 'auto', padding: '14px 16px', display: 'flex', flexDirection: 'column', gap: 18 }}>
         {buckets.length === 0 ? (
-          <div style={{ fontSize: 12.5, color: '#94A3B8', padding: 20, textAlign: 'center' }}>
-            No EU bulletins match this filter &amp; time window. Widen Grafana&apos;s top-right time picker (e.g., Last 30 days or Last 1 year) to scroll further into the past.
+          <div style={{ fontSize: 12.5, color: '#94A3B8', padding: 24, textAlign: 'center' }}>
+            No EU bulletins match <strong>{category}</strong> / <strong>{region}</strong>
+            {search ? ` / "${search}"` : ''} in <strong>{yearScope}</strong>. Try switching to{' '}
+            <button
+              type="button"
+              onClick={() => {
+                setCategory('All');
+                setRegion('All Regions');
+                setYearScope('All (2021–2026)');
+                setSearch('');
+              }}
+              style={{
+                background: '#2563EB',
+                border: 'none',
+                borderRadius: 4,
+                color: '#FFF',
+                padding: '3px 8px',
+                cursor: 'pointer',
+                fontWeight: 700,
+                marginLeft: 4,
+              }}
+            >
+              Reset All Filters
+            </button>
           </div>
         ) : (
           buckets.map((bucket) => (
             <div key={bucket.key} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-              {/* Day Header */}
               <div
                 style={{
                   display: 'flex',
@@ -237,7 +380,6 @@ export const TimelinePanel: React.FC<PanelProps<TimelinePanelOptions>> = ({
                 </span>
               </div>
 
-              {/* Sondakika-style Responsive Card Grid */}
               <div
                 style={{
                   display: 'grid',
@@ -264,7 +406,6 @@ export const TimelinePanel: React.FC<PanelProps<TimelinePanelOptions>> = ({
                       }}
                     >
                       <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                        {/* Top Meta Row: Exact Clock Badge (like Sondakika 11:28) + Institution + Region */}
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
                           <span
                             style={{
@@ -294,7 +435,6 @@ export const TimelinePanel: React.FC<PanelProps<TimelinePanelOptions>> = ({
                           </span>
                         </div>
 
-                        {/* Headline */}
                         <a
                           href={item.url}
                           target="_blank"
@@ -310,7 +450,6 @@ export const TimelinePanel: React.FC<PanelProps<TimelinePanelOptions>> = ({
                           {item.title}
                         </a>
 
-                        {/* Region & Country Chips */}
                         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
                           <span
                             style={{
@@ -344,7 +483,6 @@ export const TimelinePanel: React.FC<PanelProps<TimelinePanelOptions>> = ({
                           </span>
                         </div>
 
-                        {/* Expandable Client-Side AI Brief */}
                         {options.showAiSummaries !== false && isOpen && (
                           <div
                             style={{
@@ -365,7 +503,6 @@ export const TimelinePanel: React.FC<PanelProps<TimelinePanelOptions>> = ({
                         )}
                       </div>
 
-                      {/* Card Footer */}
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingTop: 4, borderTop: '1px solid #1E2736' }}>
                         <button
                           type="button"
@@ -400,7 +537,7 @@ export const TimelinePanel: React.FC<PanelProps<TimelinePanelOptions>> = ({
         )}
       </div>
 
-      {/* Footer Signature */}
+      {/* Footer */}
       <div
         style={{
           background: '#11161F',
@@ -412,7 +549,9 @@ export const TimelinePanel: React.FC<PanelProps<TimelinePanelOptions>> = ({
           color: '#94A3B8',
         }}
       >
-        <span>Scroll down to travel hour-by-hour &amp; day-by-day through EU reports (widen Grafana Time Picker up to Last 1 year)</span>
+        <span>
+          Showing <strong>{filtered.length}</strong> reports ({yearScope}) — click any year above to travel back to 2021
+        </span>
         <strong style={{ color: '#93C5FD' }}>★ {options.developerName || 'Developed by Mehmet Durmaz'}</strong>
       </div>
     </div>

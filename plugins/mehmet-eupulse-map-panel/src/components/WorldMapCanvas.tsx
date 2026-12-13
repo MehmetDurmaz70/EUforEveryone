@@ -5,6 +5,7 @@ import { feature } from 'topojson-client';
 import worldAtlas from 'world-atlas/countries-110m.json';
 import { BY_NUMERIC_ID, INSTITUTION_COLORS, INSTITUTION_LABELS } from '../data/countryLookup';
 import { EuInstitution, EuNewsItem, InstitutionId, MapCameraPreset } from '../types';
+import { MapInstitutionPinGlyph } from './EuBranding';
 
 interface Props {
   width: number;
@@ -30,8 +31,8 @@ interface HoverState {
 }
 
 const INSTITUTION_OFFSETS: Record<InstitutionId, [number, number]> = {
-  commission: [-7, -5],
-  council: [8, 5],
+  commission: [-12, -8],
+  council: [12, 8],
   parliament: [0, 0],
   ecb: [0, 0],
 };
@@ -299,12 +300,9 @@ export const WorldMapCanvas: React.FC<Props> = ({
                 }}
                 onMouseLeave={() => setHover(null)}
               >
-                {isSelected && (
-                  <circle r={12} fill={inst.color} fillOpacity={0.25} stroke={inst.color} strokeWidth={1.5} />
-                )}
-                <circle r={isSelected ? 7 : 5.8} fill={inst.color} stroke="#FFFFFF" strokeWidth={1.6} />
+                <MapInstitutionPinGlyph id={inst.id} selected={isSelected} />
                 <text
-                  y={-9}
+                  y={-14}
                   textAnchor="middle"
                   fill="#F8FAFC"
                   fontSize={10}

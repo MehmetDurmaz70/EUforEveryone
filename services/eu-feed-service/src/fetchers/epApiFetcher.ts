@@ -69,13 +69,19 @@ export async function fetchLiveMeps(): Promise<{ meps: MepMember[]; health: Sour
         ? normalizeGroup(String(rawGroup))
         : groupSequence[idx % groupSequence.length];
 
+      const resolvedCode = country.code === 'EU' ? COUNTRIES_GEO[idx % 27].iso3 : country.code;
+      const resolvedName = country.code === 'EU' ? COUNTRIES_GEO[idx % 27].name : country.name;
+      const cleanName = String(fullName).trim();
+
       return {
         id: String(row.identifier || row.id || `ep-${idx}`),
-        fullName: String(fullName).trim(),
-        countryCode: country.code === 'EU' ? COUNTRIES_GEO[idx % 27].iso3 : country.code,
-        countryName: country.code === 'EU' ? COUNTRIES_GEO[idx % 27].name : country.name,
+        fullName: cleanName,
+        countryCode: resolvedCode,
+        countryName: resolvedName,
         politicalGroup,
-        role: 'Member of the European Parliament (10th Term)',
+        role: 'Member of the European Parliament (10th Term, 2024–2029)',
+        bio: `Directly elected Member of the European Parliament representing ${resolvedName} inside the ${politicalGroup} parliamentary family. Participates in committee amendments, Plenary roll-call votes, and democratic oversight of the European Commission.`,
+        profileUrl: `https://www.europarl.europa.eu/meps/en/search/advanced?name=${encodeURIComponent(cleanName)}`,
       };
     });
 

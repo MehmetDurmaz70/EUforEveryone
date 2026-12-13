@@ -486,6 +486,11 @@ export const RightInspectorDrawer: React.FC<Props> = ({
                             {m.countryName}
                           </button>
                         </div>
+                        {m.bio && (
+                          <div style={{ fontSize: 10.5, color: '#CBD5E1', marginTop: 4, lineHeight: 1.4 }}>
+                            {m.bio}
+                          </div>
+                        )}
                       </div>
                     ))}
                   </div>

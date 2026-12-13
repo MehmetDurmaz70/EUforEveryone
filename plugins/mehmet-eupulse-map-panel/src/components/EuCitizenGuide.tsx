@@ -1,5 +1,6 @@
 import React from 'react';
 import { EuInstitution, PoliticalGroupInfo, WorkspaceTab } from '../types';
+import { EuFlagSvg, InstitutionEmblemSvg } from './EuBranding';
 
 interface Props {
   institutions: EuInstitution[];
@@ -40,8 +41,11 @@ export const EuCitizenGuide: React.FC<Props> = ({
         }}
       >
         <div style={{ maxWidth: 780 }}>
-          <div style={{ fontSize: 11, fontWeight: 700, color: '#94A3B8', letterSpacing: '0.08em', textTransform: 'uppercase' }}>
-            EU 101 · Citizen Quick Guide
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <EuFlagSvg width={28} height={19} />
+            <span style={{ fontSize: 11, fontWeight: 700, color: '#94A3B8', letterSpacing: '0.08em', textTransform: 'uppercase' }}>
+              EU 101 · Citizen Quick Guide
+            </span>
           </div>
           <h2 style={{ margin: '4px 0 6px', fontSize: 22, fontFamily: 'Georgia, serif', color: '#F8FAFC' }}>
             New to the European Union? Here is how it actually works in 60 seconds.
@@ -106,8 +110,11 @@ export const EuCitizenGuide: React.FC<Props> = ({
                 gap: 6,
               }}
             >
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <strong style={{ fontSize: 14, color: '#F8FAFC' }}>{inst.name}</strong>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
+                  <InstitutionEmblemSvg id={inst.id} size={22} />
+                  <strong style={{ fontSize: 14, color: '#F8FAFC' }}>{inst.name}</strong>
+                </div>
                 <span style={{ fontSize: 10.5, fontFamily: 'monospace', color: '#94A3B8' }}>{inst.city}</span>
               </div>
               <div style={{ fontSize: 12, fontWeight: 600, color: inst.color }}>
