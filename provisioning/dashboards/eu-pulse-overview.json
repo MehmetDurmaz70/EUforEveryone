@@ -1,0 +1,65 @@
+{
+  "uid": "eu-pulse-overview",
+  "title": "EU Pulse — Multi-Institution Geopolitical & Legislative Radar",
+  "description": "MIS 233 Advanced Web Development (Boğaziçi University) x European Economics & Politics (Utrecht University) — Developed by Mehmet Durmaz",
+  "tags": ["eu-pulse", "mis233", "european-union", "ai", "websocket"],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "30s",
+  "editable": true,
+  "style": "dark",
+  "panels": [
+    {
+      "id": 1,
+      "type": "mehmet-eupulse-map-panel",
+      "title": "EU Pulse — Live Institutional Map, Parliament Hemicycle & OLP Tracker",
+      "gridPos": { "x": 0, "y": 0, "w": 24, "h": 18 },
+      "datasource": {
+        "type": "mehmet-eupulse-datasource",
+        "uid": "eupulse-live-ds"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "institutions": ["commission", "parliament", "council", "ecb"],
+          "policyArea": "All",
+          "useWebSocket": true,
+          "limit": 50
+        }
+      ],
+      "options": {
+        "developerName": "Developed by Mehmet Durmaz — MIS 233 (Boğaziçi Univ. × Utrecht Univ.)",
+        "defaultView": "europe",
+        "summarizerMode": "textrank",
+        "showPulseRings": true,
+        "accentColor": "#3B82F6",
+        "showAiBenchmark": true
+      }
+    },
+    {
+      "id": 2,
+      "type": "mehmet-eupulse-convergence-panel",
+      "title": "EU Institutional Convergence Matrix & Client-Side AI Research Benchmark",
+      "gridPos": { "x": 0, "y": 18, "w": 24, "h": 10 },
+      "datasource": {
+        "type": "mehmet-eupulse-datasource",
+        "uid": "eupulse-live-ds"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "institutions": ["commission", "parliament", "council", "ecb"],
+          "policyArea": "All",
+          "useWebSocket": true,
+          "limit": 50
+        }
+      ],
+      "options": {
+        "developerName": "Developed by Mehmet Durmaz",
+        "similarityThreshold": 0.15,
+        "showMethodComparison": true
+      }
+    }
+  ]
+}

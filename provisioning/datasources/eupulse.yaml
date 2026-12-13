@@ -1,0 +1,13 @@
+apiVersion: 1
+
+datasources:
+  - name: EU Pulse Live Data
+    uid: eupulse-live-ds
+    type: mehmet-eupulse-datasource
+    access: proxy
+    isDefault: true
+    editable: true
+    jsonData:
+      apiUrl: http://localhost:4000
+      wsUrl: ws://localhost:4000/ws
+      enableWebSocket: true
