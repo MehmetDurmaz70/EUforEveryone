@@ -167,6 +167,12 @@ export class EuFeedStore extends EventEmitter {
     return this.db.searchDocuments(query, limit);
   }
 
+  persistDocuments(items: EuNewsItem[]): void {
+    if (items.length === 0) return;
+    this.db.upsertDocuments(items);
+    this.news = this.db.getAllDocuments(1500);
+  }
+
   getCachedMepProfile(id: string): MepDetailedProfile | null {
     return this.db.getCachedMepProfile(id);
   }

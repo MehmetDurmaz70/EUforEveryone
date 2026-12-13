@@ -45,10 +45,61 @@ export const RightInspectorDrawer: React.FC<Props> = ({
 }) => {
   const [partyFilter, setPartyFilter] = useState<string>('ALL');
   const [countryTab, setCountryTab] = useState<'direct' | 'regional'>('direct');
+  const [deepCountryItems, setDeepCountryItems] = useState<EuNewsItem[]>([]);
+  const [deepCountryTotal, setDeepCountryTotal] = useState<number>(0);
+  const [deepCountryPage, setDeepCountryPage] = useState<number>(1);
+  const [deepCountryHasMore, setDeepCountryHasMore] = useState<boolean>(false);
+  const [loadingDeepCountry, setLoadingDeepCountry] = useState<boolean>(false);
 
   useEffect(() => {
     setCountryTab('direct');
-  }, [selection]);
+    setDeepCountryItems([]);
+    setDeepCountryTotal(0);
+    setDeepCountryPage(1);
+    setDeepCountryHasMore(false);
+
+    if (!selection || selection.kind !== 'country') return;
+    let cancelled = false;
+    setLoadingDeepCountry(true);
+    fetch(`${apiUrl}/api/country/${encodeURIComponent(selection.iso3)}/archive?page=1&pageSize=20`)
+      .then((r) => r.json())
+      .then((d) => {
+        if (cancelled) return;
+        if (Array.isArray(d?.items)) {
+          setDeepCountryItems(d.items);
+          setDeepCountryTotal(Number(d.matchingTotal || d.items.length));
+          setDeepCountryHasMore(Boolean(d.hasMore));
+        }
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) setLoadingDeepCountry(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [selection, apiUrl]);
+
+  const loadMoreCountryArchive = () => {
+    if (!selection || selection.kind !== 'country' || loadingDeepCountry) return;
+    const nextPage = deepCountryPage + 1;
+    setLoadingDeepCountry(true);
+    fetch(`${apiUrl}/api/country/${encodeURIComponent(selection.iso3)}/archive?page=${nextPage}&pageSize=20`)
+      .then((r) => r.json())
+      .then((d) => {
+        if (Array.isArray(d?.items)) {
+          setDeepCountryItems((prev) => {
+            const seen = new Set(prev.map((x) => x.title.toLowerCase()));
+            const added = d.items.filter((x: EuNewsItem) => !seen.has(x.title.toLowerCase()));
+            return [...prev, ...added];
+          });
+          setDeepCountryPage(nextPage);
+          setDeepCountryHasMore(Boolean(d.hasMore));
+        }
+      })
+      .catch(() => {})
+      .finally(() => setLoadingDeepCountry(false));
+  };
 
   const corpusTexts = useMemo(() => news.map((n) => `${n.title}. ${n.fullText || n.description}`), [news]);
 
@@ -280,7 +331,16 @@ export const RightInspectorDrawer: React.FC<Props> = ({
 
         {selection.kind === 'country' && (() => {
           const meta = BY_ISO3.get(selection.iso3);
-          const directNews = news.filter((n) => n.countries.includes(selection.iso3));
+          const localDirect = news.filter((n) => n.countries.includes(selection.iso3));
+          const directSeen = new Set<string>();
+          const directNews = [...localDirect, ...deepCountryItems]
+            .filter((item) => {
+              const k = item.title.toLowerCase().trim();
+              if (directSeen.has(k)) return false;
+              directSeen.add(k);
+              return true;
+            })
+            .sort((a, b) => new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime());
           const regionalEuWideNews = news.filter((n) => {
             if (n.countries.includes(selection.iso3)) return false;
             if (meta?.isEuMember && (n.geoScope === 'eu-wide' || n.region === 'EU-Wide')) return true;
@@ -408,9 +468,42 @@ export const RightInspectorDrawer: React.FC<Props> = ({
                 </div>
               )}
 
+              {countryTab === 'direct' && (loadingDeepCountry || deepCountryTotal > 0) && (
+                <div style={{ fontSize: 11, color: DW_COLORS.inkSoft, fontFamily: DW_FONT, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <span>
+                    {loadingDeepCountry
+                      ? `Querying 131,706+ official EU archive for ${selection.name}…`
+                      : `${deepCountryTotal.toLocaleString()} official EU archive records match ${selection.name}`}
+                  </span>
+                </div>
+              )}
+
               {activeList.length > 0 ? (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                  {activeList.slice(0, 30).map(renderNewsCard)}
+                  {activeList.map(renderNewsCard)}
+                  {countryTab === 'direct' && deepCountryHasMore && (
+                    <button
+                      type="button"
+                      disabled={loadingDeepCountry}
+                      onClick={loadMoreCountryArchive}
+                      style={{
+                        marginTop: 6,
+                        padding: '8px 12px',
+                        borderRadius: 4,
+                        background: '#FFFFFF',
+                        border: `1px solid ${DW_COLORS.euBlue}`,
+                        color: DW_COLORS.euBlue,
+                        fontSize: 11.5,
+                        fontWeight: 700,
+                        fontFamily: DW_FONT,
+                        cursor: loadingDeepCountry ? 'wait' : 'pointer',
+                      }}
+                    >
+                      {loadingDeepCountry
+                        ? 'Loading next archive page…'
+                        : `Load more ${selection.name} reports (Page ${deepCountryPage + 1})`}
+                    </button>
+                  )}
                 </div>
               ) : (
                 <div style={{ fontSize: 12, color: DW_COLORS.inkSoft, lineHeight: 1.55, fontFamily: DW_FONT }}>

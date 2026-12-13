@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { PanelProps } from '@grafana/data';
 import {
   formatDwTimeLabel,
@@ -144,21 +144,103 @@ export const TimelinePanel: React.FC<PanelProps<TimelinePanelOptions>> = ({
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [visibleLimit, setVisibleLimit] = useState<number>(36);
 
+  // Federated 131,706+ Live Archive pagination & live keyword search state
+  const [liveArchiveItems, setLiveArchiveItems] = useState<WireItem[]>([]);
+  const [archivePage, setArchivePage] = useState<number>(1);
+  const [archiveTotalRecords, setArchiveTotalRecords] = useState<number>(131706);
+  const [archiveMatchingTotal, setArchiveMatchingTotal] = useState<number>(0);
+  const [archiveHasMore, setArchiveHasMore] = useState<boolean>(true);
+  const [loadingArchive, setLoadingArchive] = useState<boolean>(false);
+  const loadingRef = useRef<boolean>(false);
+
   const frame = data.series?.[0];
   const customMeta: any = frame?.meta?.custom || {};
+  const apiUrl: string = customMeta.apiUrl || 'http://localhost:4000';
   const rangeItems = useMemo(() => parseWireItems(frame), [frame]);
   const fullArchiveItems = useMemo(
     () => parseArchiveBaseline(customMeta.allNewsBaseline || []),
     [customMeta.allNewsBaseline]
   );
 
+  const fetchArchivePage = useCallback(
+    async (pageNum: number, queryStr: string, replace: boolean) => {
+      if (loadingRef.current) return;
+      loadingRef.current = true;
+      setLoadingArchive(true);
+      try {
+        const params = new URLSearchParams({
+          page: String(pageNum),
+          pageSize: '24',
+        });
+        if (queryStr.trim()) params.set('q', queryStr.trim());
+        const res = await fetch(`${apiUrl}/api/archive?${params.toString()}`);
+        if (!res.ok) return;
+        const json = await res.json();
+        const mapped = parseArchiveBaseline(json?.items || []);
+        if (typeof json?.archiveTotalRecords === 'number' && json.archiveTotalRecords > 1000) {
+          setArchiveTotalRecords(json.archiveTotalRecords);
+        }
+        setArchiveMatchingTotal(Number(json?.matchingTotal || mapped.length));
+        setArchiveHasMore(Boolean(json?.hasMore));
+        setArchivePage(pageNum);
+        setLiveArchiveItems((prev) => {
+          const base = replace ? [] : prev;
+          const seen = new Set(base.map((x) => x.title.toLowerCase()));
+          const uniqueNew = mapped.filter((x) => !seen.has(x.title.toLowerCase()));
+          return [...base, ...uniqueNew];
+        });
+      } catch {
+        // Non-fatal; local SQLite baseline remains visible
+      } finally {
+        loadingRef.current = false;
+        setLoadingArchive(false);
+      }
+    },
+    [apiUrl]
+  );
+
+  // Debounced live search across the full 131,706+ official EU archive when typing >= 2 chars
+  useEffect(() => {
+    const trimmed = search.trim();
+    if (trimmed.length < 2) {
+      setLiveArchiveItems([]);
+      setArchiveMatchingTotal(0);
+      setArchivePage(1);
+      setArchiveHasMore(true);
+      return;
+    }
+    const timer = setTimeout(() => {
+      fetchArchivePage(1, trimmed, true);
+    }, 360);
+    return () => clearTimeout(timer);
+  }, [search, fetchArchivePage]);
+
   const scopedItems = useMemo(() => {
-    if (yearScope === 'Grafana Range') return rangeItems;
-    const pool = fullArchiveItems.length >= rangeItems.length ? fullArchiveItems : rangeItems;
-    if (yearScope === 'All (2021–2026)') return pool;
+    const basePool =
+      yearScope === 'Grafana Range'
+        ? rangeItems
+        : fullArchiveItems.length >= rangeItems.length
+        ? fullArchiveItems
+        : rangeItems;
+
+    // Merge live federated archive pages (from search or infinite scroll) cleanly with local pool
+    const combined =
+      search.trim().length >= 2 && liveArchiveItems.length > 0
+        ? [...liveArchiveItems, ...basePool]
+        : [...basePool, ...liveArchiveItems];
+
+    const seen = new Set<string>();
+    const deduped = combined.filter((item) => {
+      const k = item.title.toLowerCase().trim();
+      if (seen.has(k)) return false;
+      seen.add(k);
+      return true;
+    });
+
+    if (yearScope === 'Grafana Range' || yearScope === 'All (2021–2026)') return deduped;
     const targetYear = Number(yearScope);
-    return pool.filter((item) => new Date(item.publishedAt).getFullYear() === targetYear);
-  }, [yearScope, rangeItems, fullArchiveItems]);
+    return deduped.filter((item) => new Date(item.publishedAt).getFullYear() === targetYear);
+  }, [yearScope, rangeItems, fullArchiveItems, liveArchiveItems, search]);
 
   const categoryCounts = useMemo(() => {
     const counts = new Map<string, number>();
@@ -348,13 +430,29 @@ export const TimelinePanel: React.FC<PanelProps<TimelinePanelOptions>> = ({
             ))}
           </div>
           <span style={{ fontSize: 11, color: '#64748B', fontWeight: 600 }}>
-            Showing {visibleSlice.length} of {filtered.length} official EU bulletins
+            {loadingArchive
+              ? `Searching ${archiveTotalRecords.toLocaleString()}+ official EU records…`
+              : search.trim().length >= 2 && archiveMatchingTotal > 0
+              ? `${archiveMatchingTotal.toLocaleString()} matches in ${archiveTotalRecords.toLocaleString()}+ EU Archive (showing ${visibleSlice.length})`
+              : `Showing ${visibleSlice.length} of ${filtered.length} loaded · ${archiveTotalRecords.toLocaleString()}+ in Live EU Archive`}
           </span>
         </div>
       </div>
 
-      {/* DW-Style 3-Column Typographic Editorial Grid Grouped by Date */}
+      {/* DW-Style 3-Column Typographic Editorial Grid Grouped by Date (with Infinite Scroll) */}
       <div
+        onScroll={(e) => {
+          const el = e.currentTarget;
+          if (el.scrollHeight - el.scrollTop - el.clientHeight < 220) {
+            if (filtered.length > visibleLimit) {
+              setVisibleLimit((n) => n + 24);
+            } else if (archiveHasMore && !loadingRef.current) {
+              const nextPage = liveArchiveItems.length === 0 ? 2 : archivePage + 1;
+              fetchArchivePage(nextPage, search.trim(), false);
+              setVisibleLimit((n) => n + 24);
+            }
+          }
+        }}
         style={{
           flex: 1,
           overflowY: 'auto',
@@ -498,11 +596,20 @@ export const TimelinePanel: React.FC<PanelProps<TimelinePanelOptions>> = ({
           </div>
         ))}
 
-        {filtered.length > visibleLimit && (
-          <div style={{ display: 'flex', justifyContent: 'center', paddingTop: 4 }}>
+        {(filtered.length > visibleLimit || archiveHasMore) && (
+          <div style={{ display: 'flex', justifyContent: 'center', gap: 10, paddingTop: 4 }}>
             <button
               type="button"
-              onClick={() => setVisibleLimit((n) => n + 36)}
+              disabled={loadingArchive}
+              onClick={() => {
+                if (filtered.length > visibleLimit) {
+                  setVisibleLimit((n) => n + 36);
+                } else {
+                  const nextPage = liveArchiveItems.length === 0 ? 2 : archivePage + 1;
+                  fetchArchivePage(nextPage, search.trim(), false);
+                  setVisibleLimit((n) => n + 36);
+                }
+              }}
               style={{
                 padding: '8px 20px',
                 borderRadius: 4,
@@ -511,10 +618,14 @@ export const TimelinePanel: React.FC<PanelProps<TimelinePanelOptions>> = ({
                 color: '#003399',
                 fontSize: 12,
                 fontWeight: 700,
-                cursor: 'pointer',
+                cursor: loadingArchive ? 'wait' : 'pointer',
               }}
             >
-              Show more ({filtered.length - visibleLimit} remaining)
+              {loadingArchive
+                ? 'Loading next archive page…'
+                : filtered.length > visibleLimit
+                ? `Show more loaded (${filtered.length - visibleLimit} ready)`
+                : `Load more from ${archiveTotalRecords.toLocaleString()}+ Live EU Archive (Page ${liveArchiveItems.length === 0 ? 2 : archivePage + 1})`}
             </button>
           </div>
         )}

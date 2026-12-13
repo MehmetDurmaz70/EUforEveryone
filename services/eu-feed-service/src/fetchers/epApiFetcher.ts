@@ -23,7 +23,30 @@ const EP_CORP_BODIES_URL =
   'https://data.europarl.europa.eu/api/v2/corporate-bodies/show-current?format=application%2Fld%2Bjson&limit=250';
 
 const mepProfileCache = new Map<string, MepDetailedProfile>();
+const voteGroupMajorityCache = new Map<string, Record<string, 'FOR' | 'AGAINST'>>();
 let corpBodyLabelMap: Map<string, string> | null = null;
+
+async function getVoteGroupMajorities(voteId: string): Promise<Record<string, 'FOR' | 'AGAINST'>> {
+  if (voteGroupMajorityCache.has(voteId)) {
+    return voteGroupMajorityCache.get(voteId)!;
+  }
+  const detail = await fetchJsonSafe(`https://howtheyvote.eu/api/votes/${encodeURIComponent(voteId)}`, 5000);
+  const byGroup: any[] = Array.isArray(detail?.stats?.by_group) ? detail.stats.by_group : [];
+  const map: Record<string, 'FOR' | 'AGAINST'> = {};
+  for (const bg of byGroup) {
+    const rawCode = bg.group?.short_label || bg.group?.code || bg.group?.label || '';
+    const norm = normalizeGroup(String(rawCode));
+    const f = Number(bg.stats?.FOR ?? 0);
+    const a = Number(bg.stats?.AGAINST ?? 0);
+    if (f + a >= 3) {
+      map[norm] = f >= a ? 'FOR' : 'AGAINST';
+    }
+  }
+  if (Object.keys(map).length > 0) {
+    voteGroupMajorityCache.set(voteId, map);
+  }
+  return map;
+}
 
 async function getCorporateBodyMap(): Promise<Map<string, string>> {
   if (corpBodyLabelMap && corpBodyLabelMap.size > 0) return corpBodyLabelMap;
@@ -231,7 +254,7 @@ export async function fetchMepDetailedProfile(
     getCorporateBodyMap(),
     fetchJsonSafe(`https://data.europarl.europa.eu/api/v2/meps/${mepId}?format=application%2Fld%2Bjson`, 7500),
     fetchJsonSafe(`https://howtheyvote.eu/api/members/${mepId}`, 6500),
-    fetchJsonSafe(`https://howtheyvote.eu/api/members/${mepId}/votes?page_size=12&is_main=true`, 7500),
+    fetchJsonSafe(`https://howtheyvote.eu/api/members/${mepId}/votes?page_size=24&is_main=true`, 7500),
     fetchJsonSafe(`https://data.europarl.europa.eu/api/v2/speeches?person-id=${mepId}&format=application%2Fld%2Bjson&limit=15`, 6500),
   ]);
 
@@ -312,30 +335,43 @@ export async function fetchMepDetailedProfile(
     }
   }
 
-  // Parse individual HowTheyVote votes & compute real alignment with Parliament winning majority
+  // Resolve MEP's actual group BEFORE comparing votes so we compare against THEIR OWN party's majority!
+  const htvGroupRaw = htvMember?.group?.short_label || htvMember?.group?.code;
+  const resolvedGroup = htvGroupRaw ? normalizeGroup(String(htvGroupRaw)) : baseProfile.politicalGroup;
+
+  // Parse individual HowTheyVote votes & compare against THIS MEP's OWN political group majority!
   const rawVotes: any[] = Array.isArray(htvVotes?.results) ? htvVotes.results : [];
+  const candidateVotes = rawVotes.filter((v) => {
+    const pos = String(v.position || v.member_position || '').toUpperCase();
+    return ['FOR', 'AGAINST', 'ABSTENTION'].includes(pos) && (v.display_title || v.description);
+  }).slice(0, 16);
+
+  // Fetch per-group majority for these main votes (shared across all 719 MEPs in cache!)
+  const groupMajoritiesList = await Promise.all(
+    candidateVotes.map((v) => (v.id ? getVoteGroupMajorities(String(v.id)) : Promise.resolve({} as Record<string, 'FOR' | 'AGAINST'>)))
+  );
+
   const individualVotes: MepIndividualVote[] = [];
   let comparableVotes = 0;
   let alignedVotes = 0;
 
-  for (const v of rawVotes) {
+  for (let i = 0; i < candidateVotes.length; i++) {
+    const v = candidateVotes[i];
     const pos = String(v.position || v.member_position || '').toUpperCase();
-    if (!['FOR', 'AGAINST', 'ABSTENTION', 'DID_NOT_VOTE'].includes(pos)) continue;
     const title = String(v.display_title || v.description || '').trim();
-    if (!title) continue;
     const date = v.timestamp ? String(v.timestamp).slice(0, 10) : '';
     const resultStr = String(v.result || 'ADOPTED').toUpperCase();
-    const winningSide = resultStr === 'ADOPTED' ? 'FOR' : 'AGAINST';
-    const groupPos = v.group_position ? String(v.group_position).toUpperCase() : winningSide;
-    const brokeWithGroup =
-      Boolean(v.group_position) &&
-      (pos === 'FOR' || pos === 'AGAINST') &&
-      (groupPos === 'FOR' || groupPos === 'AGAINST') &&
-      pos !== groupPos;
+    const voteGroupMap = groupMajoritiesList[i] || {};
+    const ownGroupMajority = voteGroupMap[resolvedGroup];
 
-    if (pos === 'FOR' || pos === 'AGAINST') {
+    const brokeWithGroup =
+      Boolean(ownGroupMajority) &&
+      (pos === 'FOR' || pos === 'AGAINST') &&
+      pos !== ownGroupMajority;
+
+    if (ownGroupMajority && (pos === 'FOR' || pos === 'AGAINST')) {
       comparableVotes++;
-      if (pos === groupPos) alignedVotes++;
+      if (!brokeWithGroup) alignedVotes++;
     }
 
     individualVotes.push({
@@ -343,7 +379,7 @@ export async function fetchMepDetailedProfile(
       title,
       date,
       position: pos as MepIndividualVote['position'],
-      groupPosition: groupPos,
+      groupPosition: ownGroupMajority,
       brokeWithGroup,
       result: resultStr,
       url: `https://howtheyvote.eu/votes/${v.id}`,
@@ -366,7 +402,6 @@ export async function fetchMepDetailedProfile(
   }
 
   const citizenship = d?.citizenship ? normalizeCountry(String(d.citizenship)) : null;
-  const htvGroup = htvMember?.group?.short_label || htvMember?.group?.code;
   const nationalParty = htvMember?.national_party?.label
     ? `${htvMember.national_party.label}${htvMember.national_party.short_label ? ` (${htvMember.national_party.short_label})` : ''}`
     : undefined;
@@ -380,7 +415,7 @@ export async function fetchMepDetailedProfile(
     countryName:
       htvMember?.country?.label ||
       (citizenship && citizenship.code !== 'EU' ? citizenship.name : baseProfile.countryName),
-    politicalGroup: htvGroup ? normalizeGroup(String(htvGroup)) : baseProfile.politicalGroup,
+    politicalGroup: resolvedGroup,
     nationalParty,
     photoUrl: String(d?.img || baseProfile.photoUrl || ''),
     birthDate: d?.bday ? String(d.bday) : undefined,
@@ -394,7 +429,7 @@ export async function fetchMepDetailedProfile(
     recentRoles: Array.from(roleLabels).slice(0, 4),
     committees: Array.from(committeesMap.values()).slice(0, 5),
     delegations: Array.from(delegationsSet),
-    individualVotes: individualVotes.slice(0, 8),
+    individualVotes,
     partyLoyaltyPct: comparableVotes >= 3 ? Math.round((alignedVotes / comparableVotes) * 100) : undefined,
     recentSpeeches,
     fetchedLive: Boolean(d || htvMember || individualVotes.length > 0),

@@ -120,7 +120,7 @@ export function synthesizeMepAiInsight(
     summary: [sentence1, sentence2, sentence3].filter(Boolean).join(' '),
     nationalParty: detail?.nationalParty,
     committees,
-    individualVotes: individualVotes.slice(0, 5),
+    individualVotes,
     rebelVotes,
     partyLoyaltyPct: detail?.partyLoyaltyPct,
     recentSpeeches: recentSpeeches.slice(0, 3),

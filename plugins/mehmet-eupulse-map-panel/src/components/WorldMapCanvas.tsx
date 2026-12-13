@@ -104,6 +104,8 @@ export const WorldMapCanvas: React.FC<Props> = ({
   };
 
   const handleWheel = (e: React.WheelEvent) => {
+    // Allow normal mouse-wheel to scroll the Grafana page smoothly; zoom only with Ctrl+Scroll or +/- buttons
+    if (!e.ctrlKey && !e.metaKey) return;
     e.preventDefault();
     const delta = e.deltaY < 0 ? 1.16 : 0.86;
     setZoomFactor((z) => Math.max(0.75, Math.min(5, Number((z * delta).toFixed(2)))));

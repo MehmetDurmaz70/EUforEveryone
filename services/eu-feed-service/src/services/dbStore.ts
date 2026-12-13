@@ -295,8 +295,11 @@ export class EuSqliteStore {
       if (Date.now() - Number(row.cached_at) < maxAgeMs) {
         try {
           const parsed = JSON.parse(row.payload_json) as MepDetailedProfile;
-          // Auto-refresh older cached profiles that lacked decoded committee names
-          if (parsed.committeeRoles > 0 && (!parsed.committees || parsed.committees.length === 0)) {
+          // Auto-refresh older cached profiles that lacked decoded committee names or 16-vote rebel checks
+          if (
+            (parsed.committeeRoles > 0 && (!parsed.committees || parsed.committees.length === 0)) ||
+            (parsed.individualVotes && parsed.individualVotes.length > 0 && parsed.individualVotes.length <= 8)
+          ) {
             result = null;
           } else {
             result = parsed;

@@ -2,6 +2,8 @@ import cors from 'cors';
 import express from 'express';
 import http from 'http';
 import { WebSocket, WebSocketServer } from 'ws';
+import { COUNTRY_BY_ISO3 } from './data/geoKeywords';
+import { getEcArchiveTotalRecords, searchEcLiveArchive } from './fetchers/ecHistoricalFetcher';
 import { fetchMepDetailedProfile } from './fetchers/epApiFetcher';
 import { EuFeedStore } from './services/feedStore';
 import { GeoScope, InstitutionId } from './types';
@@ -66,7 +68,90 @@ app.get('/api/search', (req, res) => {
   const q = typeof req.query.q === 'string' ? req.query.q : '';
   const limit = req.query.limit ? Number(req.query.limit) : 150;
   const items = store.searchDocuments(q, Number.isFinite(limit) ? limit : 150);
-  res.json({ query: q, total: items.length, items });
+  res.json({ query: q, total: items.length, archiveTotalRecords: getEcArchiveTotalRecords(), items });
+});
+
+// Federated 131,706+ Live EU Archive Pagination + Keyword Search (caches fetched pages into SQLite!)
+app.get('/api/archive', async (req, res) => {
+  const q = typeof req.query.q === 'string' ? req.query.q.trim() : '';
+  const page = Math.max(1, Number(req.query.page || 1));
+  const pageSize = Math.min(40, Math.max(10, Number(req.query.pageSize || 24)));
+  const year = typeof req.query.year === 'string' ? req.query.year.trim() : '';
+
+  const localHits = q ? store.searchDocuments(q, 200) : [];
+  const ecRes = await searchEcLiveArchive({ query: q, page, pageSize });
+  if (ecRes.items.length > 0) {
+    store.persistDocuments(ecRes.items);
+  }
+
+  // Merge local SQLite matches (Council/EP/ECB/ECHO) on page 1 with live paginated EC archive
+  const combined = page === 1 ? [...localHits, ...ecRes.items] : ecRes.items;
+  const seen = new Set<string>();
+  let items = combined.filter((item) => {
+    const key = item.title.toLowerCase().trim();
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+
+  if (year && /^\d{4}$/.test(year)) {
+    const targetYear = Number(year);
+    items = items.filter((item) => new Date(item.publishedAt).getFullYear() === targetYear);
+  }
+
+  items.sort((a, b) => new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime());
+
+  res.json({
+    query: q,
+    page,
+    pageSize,
+    archiveTotalRecords: getEcArchiveTotalRecords(),
+    matchingTotal: Math.max(ecRes.totalMatching, items.length),
+    hasMore: ecRes.items.length >= Math.min(8, pageSize - 2),
+    items: items.slice(0, pageSize + (page === 1 ? 12 : 0)),
+  });
+});
+
+// On-Demand Deep Country Archive (e.g. clicking Türkiye fetches across all 131,706+ official EU records!)
+app.get('/api/country/:iso3/archive', async (req, res) => {
+  const iso3 = String(req.params.iso3 || '').toUpperCase().trim();
+  const page = Math.max(1, Number(req.query.page || 1));
+  const pageSize = Math.min(30, Math.max(10, Number(req.query.pageSize || 20)));
+  const meta = COUNTRY_BY_ISO3.get(iso3);
+  const queryName = meta?.name || iso3;
+
+  const localHits = store.searchDocuments(queryName, 80);
+  const ecRes = await searchEcLiveArchive({
+    query: queryName,
+    page,
+    pageSize,
+    forcedCountryIso3: meta ? iso3 : undefined,
+  });
+
+  if (ecRes.items.length > 0) {
+    store.persistDocuments(ecRes.items);
+  }
+
+  const combined = page === 1 ? [...localHits, ...ecRes.items] : ecRes.items;
+  const seen = new Set<string>();
+  const items = combined
+    .filter((item) => {
+      const key = item.title.toLowerCase().trim();
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    })
+    .sort((a, b) => new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime());
+
+  res.json({
+    iso3,
+    countryName: queryName,
+    page,
+    archiveTotalRecords: getEcArchiveTotalRecords(),
+    matchingTotal: Math.max(ecRes.totalMatching, items.length),
+    hasMore: ecRes.items.length >= 8,
+    items,
+  });
 });
 
 // Import historical archive JSON directly into persistent SQLite database

@@ -30,8 +30,8 @@ const EUROPE_ELECTS_COLORS: Record<string, { fill: string; stroke: string }> = {
 
 const OUTER_BADGE_POS: Record<string, { x: number; y: number }> = {
   'The Left': { x: 8, y: 248 },
-  'S&D': { x: 8, y: 178 },
-  'Greens/EFA': { x: 22, y: 108 },
+  'Greens/EFA': { x: 8, y: 178 },
+  'S&D': { x: 22, y: 108 },
   Renew: { x: 96, y: 20 },
   EPP: { x: 406, y: 18 },
   ECR: { x: 498, y: 94 },
@@ -518,6 +518,63 @@ export const ParliamentHemicycle: React.FC<Props> = ({
                       );
                     })}
                   </div>
+                </div>
+              )}
+
+              {/* Votes Against Own Party (Verified Dissent vs Own Political Group Majority) */}
+              {aiInsight.individualVotes.length > 0 && (
+                <div style={{ marginTop: 10, paddingTop: 8, borderTop: `1px solid ${DW_COLORS.border}` }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+                    <span style={{ fontSize: 9.5, fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.05em', color: '#92400E' }}>
+                      Votes Against Own Party ({selectedMep.politicalGroup})
+                    </span>
+                    <span style={{ fontSize: 10, fontWeight: 700, color: DW_COLORS.inkSoft }}>
+                      {aiInsight.rebelVotes.length} dissent{aiInsight.rebelVotes.length === 1 ? '' : 's'} in last {aiInsight.individualVotes.length} main votes
+                    </span>
+                  </div>
+
+                  {aiInsight.rebelVotes.length > 0 ? (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+                      {aiInsight.rebelVotes.slice(0, 4).map((rv) => (
+                        <a
+                          key={`rebel-${rv.voteId}`}
+                          href={rv.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          style={{
+                            display: 'flex',
+                            flexDirection: 'column',
+                            gap: 2,
+                            padding: '6px 8px',
+                            borderRadius: 4,
+                            background: '#FFFBEB',
+                            border: '1px solid #FDE68A',
+                            textDecoration: 'none',
+                            color: DW_COLORS.ink,
+                            fontSize: 11.5,
+                          }}
+                        >
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', fontSize: 10, fontWeight: 800 }}>
+                            <span style={{ color: rv.position === 'FOR' ? '#15803D' : '#B91C1C' }}>
+                              MEP voted {rv.position}
+                            </span>
+                            <span style={{ color: '#94A3B8' }}>vs</span>
+                            <span style={{ color: '#92400E' }}>
+                              {selectedMep.politicalGroup} majority voted {rv.groupPosition}
+                            </span>
+                            <span style={{ color: DW_COLORS.inkSoft, fontWeight: 600 }}>· {rv.date}</span>
+                          </div>
+                          <span style={{ fontWeight: 600, lineHeight: 1.35 }}>
+                            {cleanWordTruncate(rv.title, 86)} ↗
+                          </span>
+                        </a>
+                      ))}
+                    </div>
+                  ) : (
+                    <div style={{ fontSize: 11, color: '#475569', background: '#FFFFFF', border: `1px solid ${DW_COLORS.border}`, borderRadius: 4, padding: '6px 8px' }}>
+                      Voted in line with the <strong>{selectedMep.politicalGroup}</strong> majority across all {aiInsight.individualVotes.length} tracked main roll-call votes (no party dissent recorded).
+                    </div>
+                  )}
                 </div>
               )}
 
