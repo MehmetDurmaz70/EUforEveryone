@@ -1,4 +1,4 @@
-import { COUNTRY_BY_ISO3 } from '../data/geoKeywords';
+import { COUNTRIES_GEO, COUNTRY_BY_ISO3 } from '../data/geoKeywords';
 import { extractGeoAndPolicy } from '../services/geoExtractor';
 import { EuNewsItem, SourceHealth } from '../types';
 
@@ -396,4 +396,108 @@ export async function searchEcLiveArchive(opts: {
     hasMore: page < totalPages,
     items,
   };
+}
+
+// Extra countries beyond core COUNTRIES_GEO so global choropleth covers ~120+ countries cleanly across all continents
+const EXTRA_MAP_COUNTRIES: Array<{ iso3: string; query: string }> = [
+  { iso3: 'PER', query: 'Peru' },
+  { iso3: 'ECU', query: 'Ecuador' },
+  { iso3: 'BOL', query: 'Bolivia' },
+  { iso3: 'URY', query: 'Uruguay' },
+  { iso3: 'PRY', query: 'Paraguay' },
+  { iso3: 'CUB', query: 'Cuba' },
+  { iso3: 'PAK', query: 'Pakistan' },
+  { iso3: 'THA', query: 'Thailand' },
+  { iso3: 'MYS', query: 'Malaysia' },
+  { iso3: 'NZL', query: 'New Zealand' },
+  { iso3: 'KAZ', query: 'Kazakhstan' },
+  { iso3: 'UZB', query: 'Uzbekistan' },
+  { iso3: 'ARE', query: 'United Arab Emirates' },
+  { iso3: 'QAT', query: 'Qatar' },
+  { iso3: 'OMN', query: 'Oman' },
+  { iso3: 'KWT', query: 'Kuwait' },
+  { iso3: 'ZMB', query: 'Zambia' },
+  { iso3: 'ZWE', query: 'Zimbabwe' },
+  { iso3: 'BWA', query: 'Botswana' },
+  { iso3: 'MDG', query: 'Madagascar' },
+  { iso3: 'CIV', query: 'Ivory Coast' },
+  { iso3: 'ISL', query: 'Iceland' },
+  { iso3: 'MNG', query: 'Mongolia' },
+  { iso3: 'LKA', query: 'Sri Lanka' },
+  { iso3: 'NPL', query: 'Nepal' },
+  { iso3: 'KHM', query: 'Cambodia' },
+  { iso3: 'PAN', query: 'Panama' },
+  { iso3: 'CRI', query: 'Costa Rica' },
+  { iso3: 'GTM', query: 'Guatemala' },
+  { iso3: 'DOM', query: 'Dominican Republic' },
+];
+
+interface CachedMapCounts {
+  fetchedAt: number;
+  counts: Record<string, number>;
+}
+
+const mapCountsCache = new Map<string, CachedMapCounts>();
+const mapCountsInFlight = new Map<string, Promise<Record<string, number>>>();
+
+/**
+ * Returns live period-specific EC Press Corner record counts for ~125 countries worldwide,
+ * powering accurate choropleth shading for "All Archive (1985–2026)" vs specific EU Mandate terms!
+ */
+export async function getMapCountryArchiveCounts(
+  fromDate?: string,
+  toDate?: string
+): Promise<Record<string, number>> {
+  const cacheKey = `${fromDate || 'all'}|${toDate || 'now'}`;
+  const cached = mapCountsCache.get(cacheKey);
+  if (cached && Date.now() - cached.fetchedAt < 6 * 3_600_000) {
+    return cached.counts;
+  }
+  const existingPromise = mapCountsInFlight.get(cacheKey);
+  if (existingPromise) return existingPromise;
+
+  const task = (async () => {
+    const targets: Array<{ iso3: string; query: string }> = [
+      ...COUNTRIES_GEO.map((c) => ({
+        iso3: c.iso3,
+        query: c.iso3 === 'TUR' ? 'Turkey' : c.iso3 === 'CZE' ? 'Czech' : c.iso3 === 'BIH' ? 'Bosnia' : c.name,
+      })),
+      ...EXTRA_MAP_COUNTRIES,
+    ];
+
+    const counts: Record<string, number> = {};
+    const BATCH_SIZE = 18;
+
+    for (let i = 0; i < targets.length; i += BATCH_SIZE) {
+      const batch = targets.slice(i, i + BATCH_SIZE);
+      const results = await Promise.all(
+        batch.map(async (t) => {
+          if (t.iso3 === 'TUR') {
+            const [c1, c2] = await Promise.all([
+              fetchEcCountOnly('Turkey', fromDate, toDate),
+              fetchEcCountOnly('Türkiye', fromDate, toDate),
+            ]);
+            return { iso3: t.iso3, count: c1 + c2 };
+          }
+          const c = await fetchEcCountOnly(t.query, fromDate, toDate);
+          return { iso3: t.iso3, count: c };
+        })
+      );
+      for (const r of results) {
+        if (r.count > 0) counts[r.iso3] = r.count;
+      }
+    }
+
+    if (Object.keys(counts).length > 10) {
+      mapCountsCache.set(cacheKey, { fetchedAt: Date.now(), counts });
+    }
+    return counts;
+  })();
+
+  mapCountsInFlight.set(cacheKey, task);
+  try {
+    return await task;
+  } finally {
+    mapCountsInFlight.delete(cacheKey);
+  }
 }

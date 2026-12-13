@@ -20,7 +20,6 @@ import { EuFlagImg } from './EuBranding';
 import { EuCitizenGuide } from './EuCitizenGuide';
 import { EuTimeRangePicker } from './EuTimeRangePicker';
 import { InstitutionsHub } from './InstitutionsHub';
-import { LeftLawRoadmapDrawer } from './LeftLawRoadmapDrawer';
 import { NewsArchiveTab } from './NewsArchiveTab';
 import { OlpProcedureTracker } from './OlpProcedureTracker';
 import { RightInspectorDrawer } from './RightInspectorDrawer';
@@ -94,7 +93,6 @@ export const EuPulseMapPanel: React.FC<Props> = ({ options, data, width, height,
   const [customFrom, setCustomFrom] = useState<string>('2021-01-01');
   const [customTo, setCustomTo] = useState<string>(new Date().toISOString().slice(0, 10));
   const [selection, setSelection] = useState<DrawerSelection>(null);
-  const [leftLawsOpen, setLeftLawsOpen] = useState<boolean>(false);
   const [selectedLawId, setSelectedLawId] = useState<string | undefined>(undefined);
   const [summarizerMode, setSummarizerMode] = useState<'textrank' | 'tfidf'>(
     options.summarizerMode || 'textrank'
@@ -282,6 +280,24 @@ export const EuPulseMapPanel: React.FC<Props> = ({ options, data, width, height,
   const sourceError: string | null = customMeta.error || null;
   const apiUrl: string = customMeta.apiUrl || 'http://localhost:4000';
 
+  // Fetch period-specific global country archive counts so "All Archive" vs "10th Term" updates the whole World Map accurately!
+  useEffect(() => {
+    let cancelled = false;
+    const qs = new URLSearchParams();
+    if (activeFromDate) qs.set('fromDate', activeFromDate);
+    if (activeToDate) qs.set('toDate', activeToDate);
+    fetch(`${apiUrl}/api/map/counts?${qs.toString()}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((json) => {
+        if (cancelled || !json?.counts) return;
+        setKnownArchiveTotals(json.counts);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [apiUrl, activeFromDate, activeToDate]);
+
   const filteredNews = useMemo(() => {
     return rawNews.filter((n) => {
       if (!activeInsts.has(n.institution)) return false;
@@ -417,7 +433,7 @@ export const EuPulseMapPanel: React.FC<Props> = ({ options, data, width, height,
             [
               { id: 'map', label: 'Map' },
               { id: 'news', label: 'News (131k+)' },
-              { id: 'institutions', label: `Parliament (${meps.length || 719})` },
+              { id: 'institutions', label: 'Institutions' },
               { id: 'laws', label: 'Laws (2.5k+)' },
               { id: 'guide', label: 'EU 101' },
             ] as Array<{ id: WorkspaceTab; label: string }>
@@ -701,18 +717,6 @@ export const EuPulseMapPanel: React.FC<Props> = ({ options, data, width, height,
               })}
             </div>
           )}
-
-          {/* Left-Sliding Laws & Progress Roadmap */}
-          <LeftLawRoadmapDrawer
-            procedures={procedures}
-            open={leftLawsOpen}
-            onToggle={() => setLeftLawsOpen((o) => !o)}
-            onSelectCountry={selectCountrySynced}
-            onOpenFullLawsTab={(procedureId) => {
-              setSelectedLawId(procedureId);
-              setActiveTab('laws');
-            }}
-          />
 
           {/* Right Country / Institution Inspector */}
           <RightInspectorDrawer

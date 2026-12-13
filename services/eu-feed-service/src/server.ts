@@ -4,7 +4,12 @@ import http from 'http';
 import { WebSocket, WebSocketServer } from 'ws';
 import { COUNTRY_BY_ISO3 } from './data/geoKeywords';
 import { FALLBACK_PROCEDURES } from './data/fallbackData';
-import { getEcArchiveFacets, getEcArchiveTotalRecords, searchEcLiveArchive } from './fetchers/ecHistoricalFetcher';
+import {
+  getEcArchiveFacets,
+  getEcArchiveTotalRecords,
+  getMapCountryArchiveCounts,
+  searchEcLiveArchive,
+} from './fetchers/ecHistoricalFetcher';
 import { fetchMepDetailedProfile } from './fetchers/epApiFetcher';
 import {
   fetchHowTheyVoteLawDetail,
@@ -86,88 +91,202 @@ app.get('/api/archive/facets', async (req, res) => {
   res.json(facets);
 });
 
-// Federated 131,706+ Live EU Archive — 40-by-40 Pagination, Date Range, Oldest/Newest Sort, Scope & Category!
+// Period-aware global country archive totals for accurate World Choropleth shading (All Archive vs EU Mandate Terms)
+app.get('/api/map/counts', async (req, res) => {
+  const fromDate = typeof req.query.fromDate === 'string' ? req.query.fromDate.trim() : undefined;
+  const toDate = typeof req.query.toDate === 'string' ? req.query.toDate.trim() : undefined;
+  const counts = await getMapCountryArchiveCounts(fromDate || undefined, toDate || undefined);
+  res.json({
+    fromDate: fromDate || null,
+    toDate: toDate || null,
+    countriesCount: Object.keys(counts).length,
+    counts,
+  });
+});
+
+// Federated 131,706+ Live EU Archive — 40-by-40 Pagination, Date Range, Oldest/Newest Sort, Scope, Multi-Category & Multi-Institution!
 app.get('/api/archive', async (req, res) => {
   const q = typeof req.query.q === 'string' ? req.query.q.trim() : '';
   const scope = typeof req.query.scope === 'string' ? req.query.scope.trim() : 'All Scopes';
-  const category = typeof req.query.category === 'string' ? req.query.category.trim() : 'All';
+  const rawCategory = typeof req.query.category === 'string' ? req.query.category.trim() : 'All';
+  const rawCategories = typeof req.query.categories === 'string' ? req.query.categories.trim() : '';
+  const selectedCategories = rawCategories
+    ? rawCategories
+        .split(',')
+        .map((s) => s.trim())
+        .filter((s) => s && s !== 'All')
+    : rawCategory && rawCategory !== 'All'
+    ? [rawCategory]
+    : [];
+
+  const rawInsts = typeof req.query.institutions === 'string' ? req.query.institutions.trim() : '';
+  const allowedInsts: InstitutionId[] = rawInsts
+    ? rawInsts
+        .split(',')
+        .map((s) => s.trim().toLowerCase())
+        .filter((s): s is InstitutionId => ['commission', 'parliament', 'council', 'ecb'].includes(s))
+    : ['commission', 'parliament', 'council', 'ecb'];
+  const effectiveInsts: InstitutionId[] =
+    allowedInsts.length > 0 ? allowedInsts : ['commission', 'parliament', 'council', 'ecb'];
+  const includeCommission = effectiveInsts.includes('commission');
+
   const fromDate = typeof req.query.fromDate === 'string' ? req.query.fromDate.trim() : undefined;
   const toDate = typeof req.query.toDate === 'string' ? req.query.toDate.trim() : undefined;
   const sort: 'desc' | 'asc' = req.query.sort === 'asc' ? 'asc' : 'desc';
   const page = Math.max(1, Number(req.query.page || 1));
   const pageSize = Math.min(50, Math.max(10, Number(req.query.pageSize || 40)));
 
-  const ecRes = await searchEcLiveArchive({
-    query: q,
-    scope,
-    category,
-    fromDate: fromDate || undefined,
-    toDate: toDate || undefined,
-    sort,
-    page,
-    pageSize,
-  });
-
-  if (ecRes.items.length > 0) {
-    const tagged = ecRes.items.map((item) => ({
-      ...item,
-      policyArea: category && category !== 'All' ? (category as any) : item.policyArea,
-      regions:
-        scope && scope !== 'All Scopes'
-          ? Array.from(new Set([scope, ...(item.regions || [])]))
-          : item.regions,
-    }));
-    store.persistDocuments(tagged);
-    ecRes.items = tagged;
-  }
-
-  // On Page 1 (newest first), ALWAYS merge fresh live SQLite/RSS bulletins (Today's Commission/Council/EP/ECB items!)
-  // so "All + Newest First" always displays Today's breaking EU developments right at the top!
   const fromMs = fromDate ? new Date(`${fromDate}T00:00:00Z`).getTime() : null;
   const toMs = toDate ? new Date(`${toDate}T23:59:59Z`).getTime() : null;
-  const localPool = q ? store.searchDocuments(q, 50) : store.getSnapshot({ limit: 80 }).news;
   const scopeLow = scope.toLowerCase();
+
+  const matchesLocalFilters = (item: any) => {
+    if (!effectiveInsts.includes(item.institution)) return false;
+    if (selectedCategories.length > 0 && !selectedCategories.includes(item.policyArea)) return false;
+    if (scope !== 'All Scopes') {
+      const regs = [item.region, ...(item.regions || [])].map((r: string) => String(r || '').toLowerCase());
+      if (scopeLow === 'eu-wide') {
+        if (item.geoScope !== 'eu-wide' && !regs.includes('eu-wide')) return false;
+      } else if (scopeLow === 'middle east') {
+        if (!regs.some((r: string) => r.includes('middle east') || r === 'mena')) return false;
+      } else if (!regs.some((r: string) => r.includes(scopeLow))) {
+        return false;
+      }
+    }
+    const ts = new Date(item.publishedAt).getTime();
+    if (fromMs && ts < fromMs) return false;
+    if (toMs && ts > toMs) return false;
+    return true;
+  };
+
+  // Case 1: User filtered to ONLY non-Commission institutions (Parliament / Council / ECB) -> paginate full live SQLite/RSS pool
+  if (!includeCommission) {
+    const rawLocal = q ? store.searchDocuments(q, 500) : store.getSnapshot({ limit: 1500 }).news;
+    const matched = rawLocal.filter(matchesLocalFilters);
+    matched.sort((a, b) =>
+      sort === 'asc'
+        ? new Date(a.publishedAt).getTime() - new Date(b.publishedAt).getTime()
+        : new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime()
+    );
+    const totalMatching = matched.length;
+    const totalPages = Math.max(1, Math.ceil(totalMatching / pageSize));
+    const startIdx = (page - 1) * pageSize;
+    const slice = matched.slice(startIdx, startIdx + pageSize);
+
+    res.json({
+      query: q,
+      scope,
+      category: selectedCategories.length === 1 ? selectedCategories[0] : 'All',
+      categories: selectedCategories,
+      institutions: effectiveInsts,
+      fromDate: fromDate || null,
+      toDate: toDate || null,
+      sort,
+      page,
+      pageSize,
+      archiveTotalRecords: getEcArchiveTotalRecords(),
+      matchingTotal: totalMatching,
+      totalPages,
+      hasMore: page < totalPages,
+      items: slice,
+    });
+    return;
+  }
+
+  // Case 2: Commission included (alone or combined with Parliament / Council / ECB)
+  let ecRes: { totalMatching: number; totalPages: number; hasMore: boolean; items: any[] };
+  if (selectedCategories.length <= 1) {
+    const singleCat = selectedCategories[0] || 'All';
+    ecRes = await searchEcLiveArchive({
+      query: q,
+      scope,
+      category: singleCat,
+      fromDate: fromDate || undefined,
+      toDate: toDate || undefined,
+      sort,
+      page,
+      pageSize,
+    });
+    if (ecRes.items.length > 0) {
+      const tagged = ecRes.items.map((item) => ({
+        ...item,
+        policyArea: singleCat !== 'All' ? (singleCat as any) : item.policyArea,
+        regions:
+          scope && scope !== 'All Scopes'
+            ? Array.from(new Set([scope, ...(item.regions || [])]))
+            : item.regions,
+      }));
+      store.persistDocuments(tagged);
+      ecRes.items = tagged;
+    }
+  } else {
+    // Multi-category live federated search across up to 6 selected categories in parallel
+    const catsToQuery = selectedCategories.slice(0, 6);
+    const perCatSize = Math.max(10, Math.ceil(pageSize / catsToQuery.length) + 4);
+    const batches = await Promise.all(
+      catsToQuery.map(async (cat) => {
+        const r = await searchEcLiveArchive({
+          query: q,
+          scope,
+          category: cat,
+          fromDate: fromDate || undefined,
+          toDate: toDate || undefined,
+          sort,
+          page,
+          pageSize: perCatSize,
+        });
+        return {
+          ...r,
+          items: r.items.map((item) => ({
+            ...item,
+            policyArea: cat as any,
+            regions:
+              scope && scope !== 'All Scopes'
+                ? Array.from(new Set([scope, ...(item.regions || [])]))
+                : item.regions,
+          })),
+        };
+      })
+    );
+    const totalMatching = batches.reduce((acc, b) => acc + b.totalMatching, 0);
+    const totalPages = Math.max(1, Math.ceil(totalMatching / pageSize));
+    const mergedEc = batches.flatMap((b) => b.items);
+    if (mergedEc.length > 0) store.persistDocuments(mergedEc);
+    ecRes = {
+      totalMatching,
+      totalPages,
+      hasMore: page < totalPages,
+      items: mergedEc,
+    };
+  }
+
+  // Merge fresh live SQLite/RSS bulletins matching the selected institutions/categories/scope on Page 1 (Newest First)
+  const localPool = q ? store.searchDocuments(q, 80) : store.getSnapshot({ limit: 150 }).news;
   const localHits =
-    page === 1 && sort === 'desc'
-      ? localPool
-          .filter((item) => {
-            if (category !== 'All' && item.policyArea !== category) return false;
-            if (scope !== 'All Scopes') {
-              const regs = [item.region, ...(item.regions || [])].map((r) => r.toLowerCase());
-              if (scopeLow === 'eu-wide') {
-                if (item.geoScope !== 'eu-wide' && !regs.includes('eu-wide')) return false;
-              } else if (scopeLow === 'middle east') {
-                if (!regs.some((r) => r.includes('middle east') || r === 'mena')) return false;
-              } else if (!regs.some((r) => r.includes(scopeLow))) {
-                return false;
-              }
-            }
-            const ts = new Date(item.publishedAt).getTime();
-            if (fromMs && ts < fromMs) return false;
-            if (toMs && ts > toMs) return false;
-            return true;
-          })
-          .slice(0, 14)
-      : [];
+    page === 1 && sort === 'desc' ? localPool.filter(matchesLocalFilters).slice(0, 18) : [];
 
   const seen = new Set<string>();
-  const items = [...localHits, ...ecRes.items].filter((item) => {
-    const key = item.title.toLowerCase().trim();
-    if (seen.has(key)) return false;
-    seen.add(key);
-    return true;
-  });
-
-  items.sort((a, b) =>
-    sort === 'asc'
-      ? new Date(a.publishedAt).getTime() - new Date(b.publishedAt).getTime()
-      : new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime()
-  );
+  const items = [...localHits, ...ecRes.items]
+    .filter((item) => {
+      if (!effectiveInsts.includes(item.institution)) return false;
+      const key = item.title.toLowerCase().trim();
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    })
+    .sort((a, b) =>
+      sort === 'asc'
+        ? new Date(a.publishedAt).getTime() - new Date(b.publishedAt).getTime()
+        : new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime()
+    )
+    .slice(0, Math.max(pageSize, localHits.length + pageSize));
 
   res.json({
     query: q,
     scope,
-    category,
+    category: selectedCategories.length === 1 ? selectedCategories[0] : 'All',
+    categories: selectedCategories,
+    institutions: effectiveInsts,
     fromDate: fromDate || null,
     toDate: toDate || null,
     sort,

@@ -31,12 +31,13 @@ interface HoverState {
   badges: Array<{ label: string; color: string }>;
 }
 
-// Clear city pin separation for Brussels (Commission & Council), Strasbourg (Parliament), Frankfurt (ECB)
+// Wide geometric separation around Brussels (Commission & Council), Strasbourg (Parliament), Frankfurt (ECB)
+// so individual logos NEVER collide when zoomed into Europe!
 const INSTITUTION_OFFSETS: Record<InstitutionId, [number, number]> = {
-  commission: [-16, -12],
-  council: [16, 12],
-  parliament: [0, 0],
-  ecb: [10, -4],
+  commission: [-24, -18],
+  council: [-24, 16],
+  parliament: [8, 22],
+  ecb: [24, -16],
 };
 
 const CAMERA_CONFIG: Record<MapCameraPreset, { label: string; center: [number, number]; scaleMult: number }> = {
@@ -137,11 +138,31 @@ export const WorldMapCanvas: React.FC<Props> = ({
     dragStartRef.current = null;
   };
 
-  // Clean European Commission / Editorial Light Map Palette
+  const maxKnownArchive = useMemo(() => {
+    const vals = Object.values(knownArchiveTotals).filter((v) => typeof v === 'number' && v > 0);
+    return vals.length > 0 ? Math.max(...vals) : 0;
+  }, [knownArchiveTotals]);
+
+  const effectiveScale = projection.scale();
+  const showIndividualLogos = effectiveScale >= 420;
+
+  // Clean European Commission / Editorial Light Map Palette driven by REAL period archive totals!
   const getCountryFill = (numericId: string) => {
     const meta = BY_NUMERIC_ID.get(numericId);
     const iso3 = meta?.iso3;
     if (iso3 && iso3 === selectedCountryIso3) return '#003399';
+
+    // Prefer live period-specific archive counts (/api/map/counts) so All Archive vs 10th Term reflects true global depth
+    const archiveCount = iso3 ? knownArchiveTotals[iso3] || 0 : 0;
+    if (archiveCount > 0 && maxKnownArchive > 0) {
+      const ratio = Math.log10(archiveCount + 1) / Math.log10(maxKnownArchive + 1);
+      if (ratio >= 0.82) return '#1E40AF';
+      if (ratio >= 0.66) return '#2563EB';
+      if (ratio >= 0.48) return '#3B82F6';
+      if (ratio >= 0.3) return '#60A5FA';
+      return '#93C5FD';
+    }
+
     const stat = iso3 ? countryStats.get(iso3) : undefined;
     if (stat && stat.count > 0) {
       if (stat.count >= 6 || stat.institutions.size >= 3) return '#1D4ED8';
@@ -250,73 +271,118 @@ export const WorldMapCanvas: React.FC<Props> = ({
           })}
         </g>
 
-        {/* Real Official Wikimedia Logo Medallions at Brussels, Strasbourg & Frankfurt */}
+        {/* Zoom-Aware Institution Logos: Compact Non-Overlapping Hub at World View -> Crisp Individual Logos when Zoomed Into Europe */}
         <g>
-          {institutions.map((inst) => {
-            const pt = projection(inst.coordinates);
-            if (!pt || isNaN(pt[0]) || isNaN(pt[1])) return null;
-            const offset = INSTITUTION_OFFSETS[inst.id] || [0, 0];
-            const cx = pt[0] + offset[0];
-            const cy = pt[1] + offset[1];
-            const isSelected = selectedInstitutionId === inst.id;
-            const boxW = isSelected ? 34 : 28;
-
-            return (
-              <g
-                key={inst.id}
-                transform={`translate(${cx}, ${cy})`}
-                style={{ cursor: 'pointer' }}
-                data-interactive="pin"
-                filter="url(#pin-shadow)"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onSelectInstitution(inst.id);
-                }}
-                onMouseEnter={(e) => {
-                  const rect = e.currentTarget.ownerSVGElement?.getBoundingClientRect();
-                  if (!rect) return;
-                  setHover({
-                    x: e.clientX - rect.left,
-                    y: e.clientY - rect.top,
-                    title: `${inst.name} (${inst.city})`,
-                    subtitle: inst.plainEnglishTagline || inst.roleSummary.slice(0, 75),
-                    badges: [{ label: inst.city, color: '#003399' }],
-                  });
-                }}
-                onMouseLeave={() => setHover(null)}
-              >
-                <circle
-                  r={boxW / 2 + 2}
-                  fill="#FFFFFF"
-                  stroke={isSelected ? '#003399' : '#94A3B8'}
-                  strokeWidth={isSelected ? 2.4 : 1.2}
-                />
-                <image
-                  href={INSTITUTION_LOGO_URL[inst.id]}
-                  x={-boxW / 2 + 3}
-                  y={-boxW / 2 + 3}
-                  width={boxW - 6}
-                  height={boxW - 6}
-                  preserveAspectRatio="xMidYMid meet"
-                />
-                <text
-                  y={boxW / 2 + 13}
-                  textAnchor="middle"
-                  fill="#0F172A"
-                  fontSize={9.5}
-                  fontWeight={700}
-                  style={{
-                    paintOrder: 'stroke',
-                    stroke: '#FFFFFF',
-                    strokeWidth: 3.2,
-                    pointerEvents: 'none',
+          {!showIndividualLogos ? (
+            (() => {
+              const hubPt = projection([6.2, 49.8]);
+              if (!hubPt || isNaN(hubPt[0]) || isNaN(hubPt[1])) return null;
+              return (
+                <g
+                  transform={`translate(${hubPt[0]}, ${hubPt[1]})`}
+                  style={{ cursor: 'pointer' }}
+                  data-interactive="pin"
+                  filter="url(#pin-shadow)"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    switchCamera('europe');
                   }}
+                  onMouseEnter={(e) => {
+                    const rect = e.currentTarget.ownerSVGElement?.getBoundingClientRect();
+                    if (!rect) return;
+                    setHover({
+                      x: e.clientX - rect.left,
+                      y: e.clientY - rect.top,
+                      title: 'EU Institutions Hub (4)',
+                      subtitle: 'Commission & Council (Brussels), Parliament (Strasbourg), ECB (Frankfurt) — click to zoom in',
+                      badges: [
+                        { label: 'Zoom in to select', color: '#003399' },
+                      ],
+                    });
+                  }}
+                  onMouseLeave={() => setHover(null)}
                 >
-                  {inst.shortName}
-                </text>
-              </g>
-            );
-          })}
+                  <circle r={11} fill="#003399" stroke="#FFCC00" strokeWidth={1.6} />
+                  <text
+                    y={3.5}
+                    textAnchor="middle"
+                    fill="#FFFFFF"
+                    fontSize={8.5}
+                    fontWeight={800}
+                    style={{ pointerEvents: 'none' }}
+                  >
+                    EU·4
+                  </text>
+                </g>
+              );
+            })()
+          ) : (
+            institutions.map((inst) => {
+              const pt = projection(inst.coordinates);
+              if (!pt || isNaN(pt[0]) || isNaN(pt[1])) return null;
+              const offset = INSTITUTION_OFFSETS[inst.id] || [0, 0];
+              const cx = pt[0] + offset[0];
+              const cy = pt[1] + offset[1];
+              const isSelected = selectedInstitutionId === inst.id;
+              const boxW = isSelected ? 26 : 21;
+
+              return (
+                <g
+                  key={inst.id}
+                  transform={`translate(${cx}, ${cy})`}
+                  style={{ cursor: 'pointer' }}
+                  data-interactive="pin"
+                  filter="url(#pin-shadow)"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onSelectInstitution(inst.id);
+                  }}
+                  onMouseEnter={(e) => {
+                    const rect = e.currentTarget.ownerSVGElement?.getBoundingClientRect();
+                    if (!rect) return;
+                    setHover({
+                      x: e.clientX - rect.left,
+                      y: e.clientY - rect.top,
+                      title: `${inst.name} (${inst.city})`,
+                      subtitle: inst.plainEnglishTagline || inst.roleSummary.slice(0, 75),
+                      badges: [{ label: inst.city, color: '#003399' }],
+                    });
+                  }}
+                  onMouseLeave={() => setHover(null)}
+                >
+                  <circle
+                    r={boxW / 2 + 2}
+                    fill="#FFFFFF"
+                    stroke={isSelected ? '#003399' : '#94A3B8'}
+                    strokeWidth={isSelected ? 2.2 : 1.1}
+                  />
+                  <image
+                    href={INSTITUTION_LOGO_URL[inst.id]}
+                    x={-boxW / 2 + 2.5}
+                    y={-boxW / 2 + 2.5}
+                    width={boxW - 5}
+                    height={boxW - 5}
+                    preserveAspectRatio="xMidYMid meet"
+                  />
+                  <text
+                    y={boxW / 2 + 11}
+                    textAnchor="middle"
+                    fill="#0F172A"
+                    fontSize={8.5}
+                    fontWeight={700}
+                    style={{
+                      paintOrder: 'stroke',
+                      stroke: '#FFFFFF',
+                      strokeWidth: 2.8,
+                      pointerEvents: 'none',
+                    }}
+                  >
+                    {inst.shortName}
+                  </text>
+                </g>
+              );
+            })
+          )}
         </g>
       </svg>
 

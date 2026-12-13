@@ -33,8 +33,7 @@ const INST_LABEL: Record<string, string> = {
   ecb: 'ECB',
 };
 
-const CATEGORIES = [
-  'All',
+const POLICY_CATEGORIES = [
   'Economy & Trade',
   'Foreign Policy & Security',
   'Climate & Energy',
@@ -47,6 +46,13 @@ const CATEGORIES = [
   'Enlargement & Neighborhood',
   'Rule of Law & Democracy',
   'Monetary Policy',
+];
+
+const INSTITUTION_OPTIONS: Array<{ id: 'commission' | 'parliament' | 'council' | 'ecb'; label: string; color: string }> = [
+  { id: 'commission', label: 'European Commission', color: '#003399' },
+  { id: 'parliament', label: 'European Parliament', color: '#6D28D9' },
+  { id: 'council', label: 'Council of the EU', color: '#B45309' },
+  { id: 'ecb', label: 'European Central Bank', color: '#047857' },
 ];
 
 const SCOPE_FILTERS = [
@@ -143,7 +149,15 @@ export const NewsArchiveTab: React.FC<Props> = ({
   sortOrder,
   onSortOrderChange,
 }) => {
-  const [category, setCategory] = useState<string>('All');
+  // Empty selectedCategories = All categories; selectedInstitutions defaults to all 4
+  const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
+  const [selectedInstitutions, setSelectedInstitutions] = useState<Array<'commission' | 'parliament' | 'council' | 'ecb'>>([
+    'commission',
+    'parliament',
+    'council',
+    'ecb',
+  ]);
+  const [openMenu, setOpenMenu] = useState<'categories' | 'institutions' | null>(null);
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [jumpInput, setJumpInput] = useState<string>('');
 
@@ -160,7 +174,41 @@ export const NewsArchiveTab: React.FC<Props> = ({
   const [remoteReady, setRemoteReady] = useState<boolean>(false);
 
   const scrollRef = useRef<HTMLDivElement | null>(null);
+  const filterMenuRef = useRef<HTMLDivElement | null>(null);
   const reqIdRef = useRef<number>(0);
+
+  useEffect(() => {
+    if (!openMenu) return;
+    const onDocClick = (e: MouseEvent) => {
+      if (filterMenuRef.current && !filterMenuRef.current.contains(e.target as Node)) {
+        setOpenMenu(null);
+      }
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpenMenu(null);
+    };
+    document.addEventListener('mousedown', onDocClick);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onDocClick);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [openMenu]);
+
+  const toggleCategory = (cat: string) => {
+    setSelectedCategories((prev) =>
+      prev.includes(cat) ? prev.filter((c) => c !== cat) : [...prev, cat]
+    );
+  };
+
+  const toggleInstitution = (id: 'commission' | 'parliament' | 'council' | 'ecb') => {
+    setSelectedInstitutions((prev) => {
+      if (prev.includes(id)) {
+        return prev.length > 1 ? prev.filter((x) => x !== id) : prev;
+      }
+      return [...prev, id];
+    });
+  };
 
   const { fromDate, toDate } = useMemo(
     () => resolveEuTermDates(termId, customFrom, customTo),
@@ -202,9 +250,12 @@ export const NewsArchiveTab: React.FC<Props> = ({
           page: String(pageNum),
           pageSize: '40',
           scope,
-          category,
           sort: sortOrder,
+          institutions: selectedInstitutions.join(','),
         });
+        if (selectedCategories.length > 0) {
+          params.set('categories', selectedCategories.join(','));
+        }
         if (search.trim()) params.set('q', search.trim());
         if (fromDate) params.set('fromDate', fromDate);
         if (toDate) params.set('toDate', toDate);
@@ -238,7 +289,7 @@ export const NewsArchiveTab: React.FC<Props> = ({
         if (thisReq === reqIdRef.current) setLoadingArchive(false);
       }
     },
-    [apiUrl, scope, category, sortOrder, search, fromDate, toDate]
+    [apiUrl, scope, selectedCategories, selectedInstitutions, sortOrder, search, fromDate, toDate]
   );
 
   useEffect(() => {
@@ -247,7 +298,7 @@ export const NewsArchiveTab: React.FC<Props> = ({
       fetchArchivePage(1, 'replace');
     }, delay);
     return () => clearTimeout(timer);
-  }, [search, scope, category, termId, customFrom, customTo, sortOrder, fetchArchivePage]);
+  }, [search, scope, selectedCategories, selectedInstitutions, termId, customFrom, customTo, sortOrder, fetchArchivePage]);
 
   const displayedItems = useMemo(
     () => (remoteReady ? liveItems : initialItems.slice(0, 40)),
@@ -354,105 +405,262 @@ export const NewsArchiveTab: React.FC<Props> = ({
         </div>
       </div>
 
-      {/* 12 Dynamic Live Policy Categories + EU Mandate Term + Sort Row */}
+      {/* Clean Single-Row Multi-Select Filters: Select Categories + Institutions + Sort + Stats */}
       <div
+        ref={filterMenuRef}
         style={{
           padding: '8px 20px',
           borderBottom: `1px solid ${DW_COLORS.border}`,
           background: '#F8FAFC',
           display: 'flex',
-          flexDirection: 'column',
-          gap: 8,
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          gap: 10,
+          flexWrap: 'wrap',
+          position: 'relative',
+          zIndex: 18,
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap' }}>
-          {CATEGORIES.map((cat) => {
-            const active = category === cat;
-            let displayCount = '…';
-            if (cat === 'All') {
-              if (search.trim().length >= 2 && archiveMatchingTotal > 0) {
-                displayCount = archiveMatchingTotal.toLocaleString();
-              } else {
-                const tot = liveScopeTotal ?? archiveTotalRecords;
-                displayCount = scope === 'All Scopes' && termId === 'all' ? `${tot.toLocaleString()}+` : tot.toLocaleString();
-              }
-            } else if (liveCategoryCounts && typeof liveCategoryCounts[cat] === 'number' && search.trim().length < 2) {
-              displayCount = liveCategoryCounts[cat].toLocaleString();
-            } else {
-              displayCount = displayedItems.filter((x) => x.policyArea === cat).length.toLocaleString();
-            }
-
-            return (
-              <button
-                key={cat}
-                type="button"
-                onClick={() => setCategory(cat)}
-                style={{
-                  padding: '3px 9px',
-                  borderRadius: 3,
-                  fontSize: 11,
-                  fontWeight: active ? 700 : 600,
-                  cursor: 'pointer',
-                  border: active ? `1px solid ${DW_COLORS.euBlue}` : `1px solid ${DW_COLORS.border}`,
-                  background: active ? DW_COLORS.euBlue : '#FFFFFF',
-                  color: active ? '#FFFFFF' : '#334155',
-                  opacity: loadingFacets ? 0.72 : 1,
-                }}
-              >
-                {cat} ({displayCount})
-              </button>
-            );
-          })}
-        </div>
-
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+          {/* Multi-Select Categories Popover */}
+          <div style={{ position: 'relative' }}>
             <button
               type="button"
-              onClick={() => onSortOrderChange(sortOrder === 'desc' ? 'asc' : 'desc')}
+              onClick={() => setOpenMenu((m) => (m === 'categories' ? null : 'categories'))}
               style={{
-                padding: '4px 10px',
-                borderRadius: 3,
-                border: `1px solid ${DW_COLORS.euBlue}`,
-                background: '#EFF4FB',
-                color: DW_COLORS.euBlue,
+                padding: '5px 11px',
+                borderRadius: 4,
+                fontSize: 11.5,
+                fontWeight: 700,
+                cursor: 'pointer',
+                border: `1px solid ${selectedCategories.length > 0 || openMenu === 'categories' ? DW_COLORS.euBlue : DW_COLORS.borderStrong}`,
+                background: selectedCategories.length > 0 ? DW_COLORS.euBlue : '#FFFFFF',
+                color: selectedCategories.length > 0 ? '#FFFFFF' : DW_COLORS.ink,
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 6,
+              }}
+            >
+              <span>
+                {selectedCategories.length === 0
+                  ? `Select Categories (All · ${(liveScopeTotal ?? archiveTotalRecords).toLocaleString()})`
+                  : selectedCategories.length === 1
+                  ? `Category: ${selectedCategories[0]}`
+                  : `Categories (${selectedCategories.length} selected)`}
+              </span>
+              <span style={{ fontSize: 10 }}>{openMenu === 'categories' ? '▲' : '▼'}</span>
+            </button>
+
+            {openMenu === 'categories' && (
+              <div
+                style={{
+                  position: 'absolute',
+                  top: 34,
+                  left: 0,
+                  width: 310,
+                  background: '#FFFFFF',
+                  border: `1px solid ${DW_COLORS.borderStrong}`,
+                  borderRadius: 6,
+                  boxShadow: '0 12px 30px rgba(15, 23, 42, 0.16)',
+                  padding: 10,
+                  zIndex: 50,
+                }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8, paddingBottom: 6, borderBottom: `1px solid ${DW_COLORS.border}` }}>
+                  <span style={{ fontSize: 10.5, fontWeight: 800, color: DW_COLORS.inkSoft, textTransform: 'uppercase' }}>
+                    EU Policy Categories
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedCategories([])}
+                    style={{ background: 'none', border: 'none', color: DW_COLORS.euBlue, fontSize: 11, fontWeight: 700, cursor: 'pointer', padding: 0 }}
+                  >
+                    Reset (All)
+                  </button>
+                </div>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 3, maxHeight: 300, overflowY: 'auto' }}>
+                  {POLICY_CATEGORIES.map((cat) => {
+                    const checked = selectedCategories.includes(cat);
+                    const count = liveCategoryCounts && typeof liveCategoryCounts[cat] === 'number' ? liveCategoryCounts[cat] : null;
+                    return (
+                      <label
+                        key={cat}
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          gap: 8,
+                          padding: '5px 7px',
+                          borderRadius: 4,
+                          background: checked ? '#EFF4FB' : 'transparent',
+                          cursor: 'pointer',
+                          fontSize: 12,
+                          fontWeight: checked ? 700 : 500,
+                          color: checked ? DW_COLORS.euBlue : DW_COLORS.ink,
+                        }}
+                      >
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 7 }}>
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={() => toggleCategory(cat)}
+                            style={{ accentColor: DW_COLORS.euBlue, cursor: 'pointer' }}
+                          />
+                          {cat}
+                        </span>
+                        {count !== null && (
+                          <span style={{ fontSize: 10.5, color: DW_COLORS.inkSoft, opacity: loadingFacets ? 0.6 : 1 }}>
+                            {count.toLocaleString()}
+                          </span>
+                        )}
+                      </label>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Multi-Select Institutions Popover */}
+          <div style={{ position: 'relative' }}>
+            <button
+              type="button"
+              onClick={() => setOpenMenu((m) => (m === 'institutions' ? null : 'institutions'))}
+              style={{
+                padding: '5px 11px',
+                borderRadius: 4,
+                fontSize: 11.5,
+                fontWeight: 700,
+                cursor: 'pointer',
+                border: `1px solid ${selectedInstitutions.length < 4 || openMenu === 'institutions' ? DW_COLORS.euBlue : DW_COLORS.borderStrong}`,
+                background: selectedInstitutions.length < 4 ? DW_COLORS.euBlue : '#FFFFFF',
+                color: selectedInstitutions.length < 4 ? '#FFFFFF' : DW_COLORS.ink,
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 6,
+              }}
+            >
+              <span>
+                {selectedInstitutions.length === 4
+                  ? 'Institutions (All 4)'
+                  : `Institutions (${selectedInstitutions.length} / 4)`}
+              </span>
+              <span style={{ fontSize: 10 }}>{openMenu === 'institutions' ? '▲' : '▼'}</span>
+            </button>
+
+            {openMenu === 'institutions' && (
+              <div
+                style={{
+                  position: 'absolute',
+                  top: 34,
+                  left: 0,
+                  width: 260,
+                  background: '#FFFFFF',
+                  border: `1px solid ${DW_COLORS.borderStrong}`,
+                  borderRadius: 6,
+                  boxShadow: '0 12px 30px rgba(15, 23, 42, 0.16)',
+                  padding: 10,
+                  zIndex: 50,
+                }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8, paddingBottom: 6, borderBottom: `1px solid ${DW_COLORS.border}` }}>
+                  <span style={{ fontSize: 10.5, fontWeight: 800, color: DW_COLORS.inkSoft, textTransform: 'uppercase' }}>
+                    EU Institutions
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedInstitutions(['commission', 'parliament', 'council', 'ecb'])}
+                    style={{ background: 'none', border: 'none', color: DW_COLORS.euBlue, fontSize: 11, fontWeight: 700, cursor: 'pointer', padding: 0 }}
+                  >
+                    Select All 4
+                  </button>
+                </div>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                  {INSTITUTION_OPTIONS.map((inst) => {
+                    const checked = selectedInstitutions.includes(inst.id);
+                    return (
+                      <label
+                        key={inst.id}
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: 8,
+                          padding: '5px 7px',
+                          borderRadius: 4,
+                          background: checked ? '#EFF4FB' : 'transparent',
+                          cursor: 'pointer',
+                          fontSize: 12,
+                          fontWeight: checked ? 700 : 500,
+                          color: checked ? DW_COLORS.ink : DW_COLORS.inkMuted,
+                        }}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={() => toggleInstitution(inst.id)}
+                          style={{ accentColor: inst.color, cursor: 'pointer' }}
+                        />
+                        <span style={{ width: 8, height: 8, borderRadius: '50%', background: inst.color, flexShrink: 0 }} />
+                        <span>{inst.label}</span>
+                      </label>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+          </div>
+
+          <button
+            type="button"
+            onClick={() => onSortOrderChange(sortOrder === 'desc' ? 'asc' : 'desc')}
+            style={{
+              padding: '5px 10px',
+              borderRadius: 4,
+              border: `1px solid ${DW_COLORS.euBlue}`,
+              background: '#EFF4FB',
+              color: DW_COLORS.euBlue,
+              fontSize: 11,
+              fontWeight: 700,
+              cursor: 'pointer',
+            }}
+          >
+            {sortOrder === 'desc' ? '↓ Newest First' : '↑ Oldest First (Earliest)'}
+          </button>
+
+          {(selectedCategories.length > 0 || selectedInstitutions.length < 4) && (
+            <button
+              type="button"
+              onClick={() => {
+                setSelectedCategories([]);
+                setSelectedInstitutions(['commission', 'parliament', 'council', 'ecb']);
+              }}
+              style={{
+                padding: '4px 8px',
+                borderRadius: 4,
+                border: `1px solid ${DW_COLORS.borderStrong}`,
+                background: '#FFFFFF',
+                color: '#B91C1C',
                 fontSize: 11,
                 fontWeight: 700,
                 cursor: 'pointer',
               }}
             >
-              {sortOrder === 'desc' ? '↓ Newest First' : '↑ Oldest First (Earliest)'}
+              Clear filters ✕
             </button>
+          )}
 
-            <span
-              style={{
-                padding: '3px 8px',
-                borderRadius: 3,
-                background: '#F1F5F9',
-                border: `1px solid ${DW_COLORS.border}`,
-                fontSize: 11,
-                fontWeight: 700,
-                color: DW_COLORS.inkMuted,
-              }}
-            >
-              {termId === 'custom'
-                ? `${customFrom || '1985-01-01'} → ${customTo || 'Now'}`
-                : activeTermMeta?.badgeLabel || 'All Archive (1985–2026)'}
+          {activeTermMeta && termId !== 'all' && termId !== 'custom' && (
+            <span style={{ fontSize: 11, color: DW_COLORS.inkSoft }}>
+              {activeTermMeta.badgeLabel}
             </span>
-
-            {activeTermMeta && termId !== 'all' && termId !== 'custom' && (
-              <span style={{ fontSize: 11, color: DW_COLORS.inkSoft }}>
-                {activeTermMeta.highlights}
-              </span>
-            )}
-          </div>
-
-          <span style={{ fontSize: 11, color: DW_COLORS.inkMuted, fontWeight: 600 }}>
-            {loadingArchive
-              ? `Loading 40 records (Page ${archivePage})…`
-              : `${archiveMatchingTotal.toLocaleString()} records · Showing ${displayedItems.length} (Page ${archivePage} / ${archiveTotalPages.toLocaleString()})`}
-          </span>
+          )}
         </div>
+
+        <span style={{ fontSize: 11, color: DW_COLORS.inkMuted, fontWeight: 600 }}>
+          {loadingArchive
+            ? `Loading 40 records (Page ${archivePage})…`
+            : `${archiveMatchingTotal.toLocaleString()} records · Showing ${displayedItems.length} (Page ${archivePage} / ${archiveTotalPages.toLocaleString()})`}
+        </span>
       </div>
 
       {/* Single Clean Scrollable DW 3-Column Editorial Newsroom Grid */}
