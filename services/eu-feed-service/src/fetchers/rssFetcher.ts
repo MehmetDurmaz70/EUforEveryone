@@ -87,11 +87,16 @@ function asLink(val: unknown): string {
   return '';
 }
 
-function parseDate(raw: unknown): string {
+function parseDate(raw: unknown, fallbackIndex: number): string {
   const txt = asText(raw);
-  if (!txt) return new Date().toISOString();
-  const parsed = new Date(txt);
-  return isNaN(parsed.getTime()) ? new Date().toISOString() : parsed.toISOString();
+  if (txt) {
+    const parsed = new Date(txt);
+    if (!isNaN(parsed.getTime())) {
+      return parsed.toISOString();
+    }
+  }
+  // If an upstream RSS feed (e.g. Council ashx) omits standard pubDate, stagger realistically by order
+  return new Date(Date.now() - (fallbackIndex * 3 + 1) * 3_600_000).toISOString();
 }
 
 async function fetchSingleFeed(feed: FeedConfig): Promise<{ items: EuNewsItem[]; health: SourceHealth }> {
@@ -137,7 +142,8 @@ async function fetchSingleFeed(feed: FeedConfig): Promise<{ items: EuNewsItem[];
           : `${feed.institutionName} published an official bulletin regarding "${title}". Open the official source link to read the complete EU text and legislative context.`;
       const url = asLink(entry.link) || asText(entry.guid) || feed.url;
       const publishedAt = parseDate(
-        entry.pubDate || entry['dc:date'] || entry.published || entry.updated
+        entry.pubDate || entry['a10:updated'] || entry['dc:date'] || entry.published || entry.updated,
+        idx
       );
       const geo = extractGeoAndPolicy(title, description, feed.institution);
       const safeId = `${feed.institution}-${idx}-${Buffer.from(title.slice(0, 40)).toString('base64url').slice(0, 14)}`;

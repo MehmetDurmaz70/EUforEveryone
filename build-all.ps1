@@ -5,6 +5,7 @@ $packages = @(
   "services\eu-feed-service",
   "plugins\mehmet-eupulse-datasource",
   "plugins\mehmet-eupulse-map-panel",
+  "plugins\mehmet-eupulse-timeline-panel",
   "plugins\mehmet-eupulse-convergence-panel"
 )
 

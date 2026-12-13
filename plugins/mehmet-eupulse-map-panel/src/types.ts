@@ -101,6 +101,11 @@ export interface LegislativeProcedure {
   policyArea: string;
   summary: string;
   citizenImpact?: string;
+  proposedBy?: string;
+  leadCommittee?: string;
+  rapporteurs?: string;
+  voteHeadline?: string;
+  progressPercent?: number;
   lastUpdated?: string;
   affectedCountries: string[];
   currentStage: OlpStageKey;

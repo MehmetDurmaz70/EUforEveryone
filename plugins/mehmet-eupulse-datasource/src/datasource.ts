@@ -30,6 +30,7 @@ export function buildDataFramesFromSnapshot(
     apiUrl?: string;
     rangeFrom?: number;
     rangeTo?: number;
+    allNewsBaseline?: any[];
     lastPulse?: any;
     error?: string;
   }
@@ -59,6 +60,7 @@ export function buildDataFramesFromSnapshot(
         apiUrl: wsMeta.apiUrl || 'http://localhost:4000',
         rangeFrom: wsMeta.rangeFrom || null,
         rangeTo: wsMeta.rangeTo || null,
+        allNewsBaseline: wsMeta.allNewsBaseline || snapshot.news || [],
         institutions: snapshot.institutions || [],
         meps: snapshot.meps || [],
         politicalGroups: snapshot.politicalGroups || [],
@@ -209,6 +211,7 @@ export class EuPulseDataSource extends DataSourceApi<EuPulseQuery, EuPulseDataSo
             apiUrl: this.apiUrl,
             rangeFrom: fromMs,
             rangeTo: toMs,
+            allNewsBaseline: (latestSnapshot.news || []).slice(0, 60),
             lastPulse,
             error: errorMsg,
           }),

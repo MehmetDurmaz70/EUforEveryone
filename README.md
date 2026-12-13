@@ -50,8 +50,9 @@ eu-pulse/
 │   └── eu-feed-service/                       # Node.js + TypeScript RSS/API aggregator + WebSocket server (:4000)
 └── plugins/
     ├── mehmet-eupulse-datasource/             # Custom Grafana Data Source Plugin (REST + WebSocket + Query Editor)
-    ├── mehmet-eupulse-map-panel/              # Main Panel Plugin (Map + Hemicycle + OLP + Client-Side AI)
-    └── mehmet-eupulse-convergence-panel/      # Companion Panel Plugin (4×4 AI Convergence Matrix + Benchmark)
+    ├── mehmet-eupulse-map-panel/              # Main Panel Plugin (Map + Left Law Roadmap + Hemicycle + EU 101)
+    ├── mehmet-eupulse-timeline-panel/         # 2nd Panel Plugin (Chronological Hour-by-Hour / Day-by-Day EU Wire)
+    └── mehmet-eupulse-convergence-panel/      # 3rd Panel Plugin (Plain-English AI Alignment + Live Summarizer Demo)
 ```
 
 ---
@@ -82,7 +83,7 @@ As requested in the assignment (*"If you think you deserve a bonus, please indic
 | **Datasource Ops** | +5 | Query Editor with institution multi-select, policy area dropdown, country ISO3 filter, limit, DataFrame conversion (`eu_news` + custom metadata), `testDatasource()` health check, and error handling |
 | **WebSocket** | +5 | RxJS `Observable` live streaming over `ws://localhost:4000/ws` pushing real-time snapshots and live radar pulse tickers into Grafana |
 | **Panel Ops** | +15 | D3-geo + TopoJSON vector map with zoom/pan/Europe-World presets, hover tooltips, clickable country briefings, clickable city institution pins, 720-seat interactive Parliament Hemicycle, 6-stage OLP law tracker + vote breakdown, search bar, panel options, and JSON report export |
-| **Additional Panel** | +1 | Second standalone panel plugin: `plugins/mehmet-eupulse-convergence-panel` (4×4 AI Convergence Heatmap + Summarizer Benchmark + Source Telemetry) |
+| **Additional Panel** | +2 | Two extra standalone panel plugins beyond the required one: `mehmet-eupulse-timeline-panel` (Chronological Hour-by-Hour / Day-by-Day News Wire) + `mehmet-eupulse-convergence-panel` (4×4 AI Alignment & Live Summarizer Demo) |
 | **AI (Client-Side)** | +10 | Client-side TextRank & TF-IDF extractive summarization + live benchmark + 4×4 Institutional Cosine Similarity Convergence Index + geo/policy extraction |
 | **Good Code** | +3 | Strict modular TypeScript across all 4 packages, clean separation of fetchers/AI/UI, zero external paid API keys |
 | **Test** | +1 | Automated Jest unit test suites across backend, datasource, AI engine, and convergence math (`npm test`) |

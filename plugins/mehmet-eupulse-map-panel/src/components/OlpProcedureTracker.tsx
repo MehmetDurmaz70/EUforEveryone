@@ -121,6 +121,61 @@ export const OlpProcedureTracker: React.FC<Props> = ({
           {selected.summary}
         </p>
 
+        {/* Visual Progress Percentage + Drafters Metadata */}
+        <div
+          style={{
+            background: '#0E131B',
+            border: '1px solid #263042',
+            borderRadius: 5,
+            padding: '9px 11px',
+            marginBottom: 8,
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 6,
+          }}
+        >
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <span style={{ fontSize: 10.5, fontWeight: 700, color: '#94A3B8', textTransform: 'uppercase' }}>
+              Roadmap Progress
+            </span>
+            <span style={{ fontSize: 12, fontFamily: 'monospace', fontWeight: 800, color: (selected.progressPercent ?? 50) === 100 ? '#34D399' : '#60A5FA' }}>
+              {selected.progressPercent ?? (selected.currentStage === 'adopted' ? 100 : 50)}% Complete
+            </span>
+          </div>
+          <div style={{ height: 7, borderRadius: 4, background: '#1E293B', overflow: 'hidden' }}>
+            <div
+              style={{
+                width: `${selected.progressPercent ?? (selected.currentStage === 'adopted' ? 100 : 50)}%`,
+                height: '100%',
+                background: (selected.progressPercent ?? 50) === 100 ? '#10B981' : '#2563EB',
+              }}
+            />
+          </div>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 6, fontSize: 11, marginTop: 2 }}>
+            <div>
+              <strong style={{ color: '#93C5FD' }}>Proposed by:</strong>{' '}
+              <span style={{ color: '#E2E8F0' }}>{selected.proposedBy || 'European Commission'}</span>
+            </div>
+            {selected.leadCommittee && (
+              <div>
+                <strong style={{ color: '#C084FC' }}>Lead Committee:</strong>{' '}
+                <span style={{ color: '#E2E8F0' }}>{selected.leadCommittee}</span>
+              </div>
+            )}
+            {selected.rapporteurs && (
+              <div>
+                <strong style={{ color: '#FCD34D' }}>Rapporteurs:</strong>{' '}
+                <span style={{ color: '#E2E8F0' }}>{selected.rapporteurs}</span>
+              </div>
+            )}
+          </div>
+          {selected.voteHeadline && (
+            <div style={{ fontSize: 11, color: '#CBD5E1', borderTop: '1px solid #1E293B', paddingTop: 5 }}>
+              <strong style={{ color: '#34D399' }}>Vote Summary:</strong> {selected.voteHeadline}
+            </div>
+          )}
+        </div>
+
         {selected.citizenImpact && (
           <div
             style={{

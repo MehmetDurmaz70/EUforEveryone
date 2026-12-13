@@ -1,11 +1,11 @@
 {
   "uid": "eu-pulse-overview",
-  "title": "EUforCitizens — Multi-Institution Global & Legislative Observatory",
+  "title": "EUforCitizens — Global Map, Chronological EU Wire & Legislative Roadmap",
   "description": "MIS 233 Advanced Web Development (Boğaziçi University) x European Economics & Politics (Utrecht University) — Developed by Mehmet Durmaz",
   "tags": ["eu-for-citizens", "mis233", "european-union", "ai", "websocket"],
   "timezone": "browser",
   "schemaVersion": 39,
-  "version": 2,
+  "version": 3,
   "time": {
     "from": "now-30d",
     "to": "now"
@@ -17,8 +17,8 @@
     {
       "id": 1,
       "type": "mehmet-eupulse-map-panel",
-      "title": "EUforCitizens — Global Map, Institutions & Parliament, Active Laws & Live Wire",
-      "gridPos": { "x": 0, "y": 0, "w": 24, "h": 21 },
+      "title": "EUforCitizens — Global Map, Left Law Roadmap, Parliament Hemicycle & EU 101",
+      "gridPos": { "x": 0, "y": 0, "w": 24, "h": 20 },
       "datasource": {
         "type": "mehmet-eupulse-datasource",
         "uid": "eupulse-live-ds"
@@ -42,10 +42,33 @@
       }
     },
     {
+      "id": 3,
+      "type": "mehmet-eupulse-timeline-panel",
+      "title": "EU Chronological News & Global Reports Wire (Scroll Hour-by-Hour & Day-by-Day)",
+      "gridPos": { "x": 0, "y": 20, "w": 24, "h": 15 },
+      "datasource": {
+        "type": "mehmet-eupulse-datasource",
+        "uid": "eupulse-live-ds"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "institutions": ["commission", "parliament", "council", "ecb"],
+          "policyArea": "All",
+          "useWebSocket": true,
+          "limit": 120
+        }
+      ],
+      "options": {
+        "developerName": "Developed by Mehmet Durmaz",
+        "showAiSummaries": true
+      }
+    },
+    {
       "id": 2,
       "type": "mehmet-eupulse-convergence-panel",
-      "title": "EU Institutional Convergence Matrix & Client-Side AI Research Benchmark",
-      "gridPos": { "x": 0, "y": 21, "w": 24, "h": 10 },
+      "title": "EU Institutional Alignment, Live Browser AI Summary Demo & Active Laws Progress",
+      "gridPos": { "x": 0, "y": 35, "w": 24, "h": 11 },
       "datasource": {
         "type": "mehmet-eupulse-datasource",
         "uid": "eupulse-live-ds"

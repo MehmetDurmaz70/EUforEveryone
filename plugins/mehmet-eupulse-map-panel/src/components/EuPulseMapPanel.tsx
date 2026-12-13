@@ -16,6 +16,7 @@ import {
 } from '../types';
 import { EuCitizenGuide } from './EuCitizenGuide';
 import { InstitutionsHub } from './InstitutionsHub';
+import { LeftLawRoadmapDrawer } from './LeftLawRoadmapDrawer';
 import { LiveBreakingWire } from './LiveBreakingWire';
 import { OlpProcedureTracker } from './OlpProcedureTracker';
 import { RightInspectorDrawer } from './RightInspectorDrawer';
@@ -86,6 +87,7 @@ export const EuPulseMapPanel: React.FC<Props> = ({ options, data, width, height 
   );
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [selection, setSelection] = useState<DrawerSelection>(null);
+  const [leftLawsOpen, setLeftLawsOpen] = useState<boolean>(false);
   const [selectedLawId, setSelectedLawId] = useState<string | undefined>(undefined);
   const [summarizerMode, setSummarizerMode] = useState<'textrank' | 'tfidf'>(
     options.summarizerMode || 'textrank'
@@ -492,6 +494,18 @@ export const EuPulseMapPanel: React.FC<Props> = ({ options, data, width, height 
               </span>
             )}
           </div>
+
+          {/* Left-Sliding Active Laws & Visual Roadmap Drawer */}
+          <LeftLawRoadmapDrawer
+            procedures={procedures}
+            open={leftLawsOpen}
+            onToggle={() => setLeftLawsOpen((o) => !o)}
+            onSelectCountry={(iso3, name) => setSelection({ kind: 'country', iso3, name })}
+            onOpenFullLawsTab={(procedureId) => {
+              setSelectedLawId(procedureId);
+              setActiveTab('laws');
+            }}
+          />
 
           <RightInspectorDrawer
             selection={selection}
